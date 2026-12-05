@@ -1,0 +1,30 @@
+# Student copy goes at .github/workflows/config-ci.yml in their CNIT-381 repo.
+# Kept here (not under this repo's .github/) so it does not run in the curriculum repo.
+name: Config Pipeline
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - name: Install tools
+        run: python -m pip install -r config-pipeline/requirements.txt
+      - name: Generate and validate configs
+        run: |
+          cd config-pipeline
+          python generate.py
+      - name: Upload the generated configs
+        uses: actions/upload-artifact@v7
+        with:
+          name: device-configs
+          path: config-pipeline/configs/

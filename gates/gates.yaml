@@ -1,0 +1,21 @@
+# The six quality gates. Each gate names how it is checked and its pass criterion.
+max_revisions: 2        # bounded retries, then escalate to a human
+gates:
+  - id: technical_accuracy
+    check: "research-agent + evaluator review against current docs"
+    pass_when: "no unresolved factual/version errors"
+  - id: executable_lab_testing
+    check: "pytest tests/ ; docker build/run ; playwright where applicable"
+    pass_when: "all lab tests pass (or skip with documented reason)"
+  - id: instructional_quality
+    check: "rubric-based LLM eval (rubrics/)"
+    pass_when: "every criterion >= pass_threshold"
+  - id: assessment_alignment
+    check: "structural: every objective has assessed_by; assessments map to objectives"
+    pass_when: "no orphan objective or orphan assessment"
+  - id: security_validation
+    check: "secret scan (no keys/tokens); safe commands; no harmful content"
+    pass_when: "no secrets; no destructive or unsafe instructions"
+  - id: content_consistency
+    check: "schema valid; terminology/naming/prereqs consistent across modules"
+    pass_when: "schema + structural validators green"

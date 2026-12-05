@@ -1,0 +1,56 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Curriculum Module",
+  "type": "object",
+  "required": ["id","title","course","version","type","status","objectives","content"],
+  "additionalProperties": true,
+  "properties": {
+    "id": {"type":"string","pattern":"^[a-z0-9][a-z0-9._-]+$"},
+    "title": {"type":"string","minLength":3},
+    "course": {"type":"string"},
+    "version": {"type":"string","pattern":"^[0-9]+\\.[0-9]+\\.[0-9]+$"},
+    "type": {"enum":["lab","reading","worksheet","quiz","project"]},
+    "status": {"enum":["draft","in-review","approved","published","deprecated"]},
+    "duration_min": {"type":"integer","minimum":1},
+    "authors": {"type":"array","items":{"type":"string"}},
+    "last_updated": {"type":"string"},
+    "prerequisites": {"type":"array","items":{"type":"string"}},
+    "objectives": {
+      "type":"array","minItems":1,
+      "items":{
+        "type":"object","required":["id","statement","bloom","assessed_by"],
+        "properties":{
+          "id":{"type":"string"},
+          "statement":{"type":"string","minLength":5},
+          "bloom":{"enum":["remember","understand","apply","analyze","evaluate","create"]},
+          "assessed_by":{"type":"array","minItems":1,"items":{"type":"string"}},
+          "evidence":{"type":"array","items":{"type":"string","pattern":"^[a-z0-9._-]+#S[0-9]+$"},
+            "description":"market signals this objective answers: <research note>#S<n>"}
+        }
+      }
+    },
+    "skills": {"type":"array","items":{"type":"string"}},
+    "standards": {"type":"array","items":{
+      "type":"object","required":["framework","id"],
+      "properties":{"framework":{"type":"string"},"id":{"type":"string"}}}},
+    "equipment": {"type":"array","items":{"type":"string"}},
+    "software": {"type":"array","items":{"type":"string"}},
+    "content": {"type":"string"},
+    "assets": {"type":"array","items":{"type":"string"}},
+    "validation": {
+      "type":"object",
+      "properties":{
+        "technical":{"type":"array","items":{"type":"object"}},
+        "structural":{"type":"array","items":{"type":"string"}},
+        "pedagogical":{"type":"object","properties":{"rubric":{"type":"string"}}}
+      }
+    },
+    "deliverables": {"type":"array","items":{"type":"string"}},
+    "rubric": {"type":"string"},
+    "changelog": {"type":"string"},
+    "provenance": {
+      "type":"object",
+      "properties":{"generated_by":{"type":"string"},"reviewed_by":{"type":"string"}}
+    }
+  }
+}

@@ -1,0 +1,70 @@
+id: cnit381.w2.docker
+title: "Containerize a Network Tool with Docker"
+course: CNIT381
+version: 1.0.0
+type: lab
+status: approved
+duration_min: 75
+authors: ["Holly Yuan"]
+last_updated: "2026-12-03"
+prerequisites: []
+objectives:
+  - id: obj1
+    statement: "Install Docker Desktop and verify it by running the hello-world container"
+    bloom: apply
+    assessed_by: ["content.part1_verify (docker run hello-world prints 'Hello from Docker!')"]
+  - id: obj2
+    statement: "Run a pre-built image with a published port, then inspect, enter, stop, and remove the container"
+    bloom: apply
+    assessed_by: ["content.part2_nginx_warmup (nginx welcome page on localhost:8080)"]
+  - id: obj3
+    statement: "Write a Dockerfile that packages a Python web tool and build an image from it"
+    bloom: apply
+    assessed_by: ["labs/Dockerfile", "testing_results.docker_build_and_run", "deliverable.github_repo_screenshot"]
+  - id: obj4
+    statement: "Run the containerized tool on a published port and verify its PASS and FAIL results over HTTP"
+    bloom: apply
+    assessed_by: ["labs/app.py", "testing_results.index_and_check_pass", "testing_results.duplicate_ip_is_flagged"]
+  - id: obj5
+    statement: "Tag and push an image to Docker Hub with an access token, then pull it back and run it"
+    bloom: apply
+    assessed_by: ["deliverable.docker_hub_screenshot", "content.part8_pull_and_test"]
+skills: ["docker", "dockerfile", "container-registry", "flask", "git"]
+equipment: ["student-laptop"]
+software: ["docker-desktop", "wsl2", "git", "vscode", "python3", "flask"]
+content: content.md
+assets:
+  - "labs/app.py"
+  - "labs/devices.txt"
+  - "labs/requirements.txt"
+  - "labs/Dockerfile"
+validation:
+  technical:
+    - {type: "python-runs", cmd: "python3 -m pytest tests/ -q", expect: "passed"}
+    - {type: "docker-runs", cmd: "python3 -m pytest tests/ -q -k docker_build_and_run", env: {RUN_DOCKER: "1"}, expect: "passed"}
+  structural:
+    - every-objective-has-assessment
+    - prerequisites-resolve
+    - content-file-exists
+    - assets-exist
+  pedagogical:
+    rubric: lab.yaml
+deliverables:
+  - "Screenshot 1: the image on Docker Hub showing <username>/ip-checker with the v1.0 tag (obj5)"
+  - "Screenshot 2: the CNIT-381 GitHub repository showing the docker-practice folder and the README Week 2 entry (obj3)"
+rubric: lab.yaml
+changelog: >-
+  1.0.0 approved by Holly Yuan (PR #4, 2026-12-03).
+  0.1.0 initial ingest from CNIT381_Lab_Docker.pdf. Changes from the source:
+  Flask 3.0.0 -> 3.1.3 (CVE-2026-27205) and Werkzeug pinned to 3.1.9
+  (CVE-2026-102598); base image python:3.11-slim -> python:3.13-slim (3.11 reaches
+  end of life in 2027-10); Docker version example 28.x -> 29.x; wsl --update added;
+  installer option renamed "Use WSL 2 instead of Hyper-V"; Docker Hub token steps now
+  use app.docker.com and the "Repo Read & Write" permission (default is read-only);
+  week label made consistent (source said Week 2 in the header and Week 3 in Part 9 and
+  Submit, now Week 2 throughout); explanations added for host 0.0.0.0, the Dockerfile
+  lines, and why a rebuild is needed after editing devices.txt; macOS AirPlay port-5000
+  note and push-denied troubleshooting added.
+provenance:
+  generated_by: "ingest-lab skill"
+  reviewed_by: "Holly Yuan"

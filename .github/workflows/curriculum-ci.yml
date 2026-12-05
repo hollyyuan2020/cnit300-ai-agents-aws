@@ -1,0 +1,78 @@
+name: Curriculum CI
+on:
+  pull_request:
+  push:
+    branches: [ "**" ]
+  workflow_dispatch:                              # "Run workflow" button; on main it also publishes
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.12" }
+      - run: python -m pip install -r requirements.txt
+      - name: Schema, structure, and traceability gates
+        run: python -m pytest validation/ -q
+      - name: Lab tests, every module (offline; AWS is mocked, no credentials)
+        run: |
+          shopt -s nullglob
+          for t in modules/*/tests; do
+            echo "::group::$t"; (cd "$(dirname "$t")" && python -m pytest tests/ -q); echo "::endgroup::"
+          done
+      - name: Tooling tests (orchestrator, rubric eval, handout compiler; no API calls)
+        run: python -m pytest orchestrator/ compiler/ -q
+      - name: Build Word handouts
+        run: python -m compiler.build_docx --all
+      - name: Upload Word handouts
+        uses: actions/upload-artifact@v4
+        with:
+          name: word-handouts
+          path: build/docx/*.docx
+          if-no-files-found: ignore
+
+  # Which approved module versions on main have no release yet.
+  plan-release:
+    needs: validate
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.PUBLISH_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    outputs:
+      releases: ${{ steps.plan.outputs.releases }}
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.12" }
+      - run: python -m pip install -r requirements.txt
+      - id: plan
+        run: |
+          python -m compiler.publish plan
+          echo "releases=$(python -m compiler.publish plan --json)" >> "$GITHUB_OUTPUT"
+
+  # One GitHub Release per new module version, Word handout attached. Waits until a
+  # required reviewer approves the `publish` environment (Settings -> Environments).
+  publish:
+    needs: plan-release
+    if: needs.plan-release.outputs.releases != '[]'
+    runs-on: ubuntu-latest
+    environment: publish
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.12" }
+      - run: python -m pip install -r requirements.txt
+      - name: Build handouts and create releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASES: ${{ needs.plan-release.outputs.releases }}
+        run: |
+          echo "$RELEASES" | jq -c '.[]' | while read -r r; do
+            module=$(jq -r .module <<<"$r"); tag=$(jq -r .tag <<<"$r")
+            title="$(jq -r .id <<<"$r") v$(jq -r .version <<<"$r")"
+            python -m compiler.build_docx "$module"
+            python -m compiler.publish notes "$module" > notes.md
+            gh release create "$tag" "build/docx/$tag.docx" \
+              --target "$GITHUB_SHA" --title "$title" --notes-file notes.md
+          done

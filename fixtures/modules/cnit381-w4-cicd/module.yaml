@@ -1,0 +1,73 @@
+id: cnit381.w4.cicd
+title: "Build a Network Config Pipeline with Git, Docker, and CI/CD"
+course: CNIT381
+version: 1.0.0
+type: lab
+status: approved
+duration_min: 90
+authors: ["Holly Yuan"]
+last_updated: "2026-11-29"
+prerequisites: []
+objectives:
+  - id: obj1
+    statement: "Generate device configurations from a YAML intent file using a Jinja2 template and a Python generator"
+    bloom: apply
+    assessed_by: ["labs/generate.py", "testing_results.generates_expected_configs"]
+  - id: obj2
+    statement: "Package the config generator as a Docker image and run it in a container"
+    bloom: apply
+    assessed_by: ["labs/Dockerfile", "testing_results.docker_build_and_run", "deliverable.docker_run_screenshot (optional)"]
+  - id: obj3
+    statement: "Make a change on a feature branch, commit it, and merge it into main through a pull request"
+    bloom: apply
+    assessed_by: ["deliverable.merged_pr_screenshot"]
+  - id: obj4
+    statement: "Configure a GitHub Actions workflow that regenerates and validates the configs on every push and publishes them as a downloadable artifact"
+    bloom: apply
+    assessed_by: ["labs/config-ci.yml", "deliverable.pipeline_run_screenshot"]
+  - id: obj5
+    statement: "Diagnose a failed pipeline run caused by a duplicate IP address and correct the intent file so the run passes"
+    bloom: analyze
+    assessed_by: ["testing_results.duplicate_ip_fails", "deliverable.fail_then_pass_screenshot"]
+skills: ["git", "github-pull-requests", "docker", "github-actions", "jinja2", "yaml", "network-as-code"]
+equipment: ["student-laptop"]
+software: ["git", "vscode", "python3", "docker-desktop", "github-actions", "jinja2", "pyyaml"]
+content: content.md
+assets:
+  - "labs/devices.yml"
+  - "labs/template.j2"
+  - "labs/generate.py"
+  - "labs/requirements.txt"
+  - "labs/Dockerfile"
+  - "labs/config-ci.yml"
+validation:
+  technical:
+    - {type: "python-runs", cmd: "python3 -m pytest tests/ -q", expect: "passed"}
+    - {type: "docker-runs", cmd: "python3 -m pytest tests/ -q -k docker", env: {RUN_DOCKER: "1"}, expect: "passed"}
+  structural:
+    - every-objective-has-assessment
+    - prerequisites-resolve
+    - content-file-exists
+    - assets-exist
+  pedagogical:
+    rubric: lab.yaml
+deliverables:
+  - "Screenshot 1: merged pull request from config-pipeline into main (obj3)"
+  - "Screenshot 2: passing Config Pipeline run with the device-configs artifact listed (obj1, obj4)"
+  - "Screenshot 3: Actions tab showing the failed duplicate-IP run followed by the passing run (obj5)"
+  - "Screenshot 4: README.md on main with the Week 4 entry (weekly course log)"
+  - "Optional: docker run output showing 'OK - generated 2 device config(s)' (obj2)"
+rubric: lab.yaml
+changelog: >-
+  1.0.0 approved by Holly Yuan (PR #1, 2026-11-29). Part 7 now says to edit
+  README.md on GitHub and adds a git pull step to sync the local clone.
+  0.1.0 initial ingest from CNIT381_Lab_CICD_Pipeline.pdf. Changes from the source:
+  Jinja2 3.1.4 -> 3.1.6 (CVE-2024-56201, CVE-2024-56326, CVE-2025-27516); PyYAML
+  6.0.2 -> 6.0.4 (wheels for Python 3.14); workflow uses actions/checkout@v7,
+  actions/setup-python@v7 with Python 3.11, and actions/upload-artifact@v7 (v5 targets
+  the removed Node 20 runtime; ubuntu-latest is now 26.04, whose system Python blocks
+  pip installs); permissions: contents: read; venv/ added to .gitignore; break-and-fix
+  step made required; submissions expanded to four screenshots.
+provenance:
+  generated_by: "ingest-lab skill"
+  reviewed_by: "Holly Yuan"

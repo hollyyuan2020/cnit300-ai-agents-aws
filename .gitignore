@@ -1,0 +1,16 @@
+__pycache__/
+*.pyc
+.env
+*.key
+.anthropic_key
+build/
+configs/
+.venv/
+
+# AWS / IaC local state (never commit)
+.aws/
+*.pem
+cdk.out/
+.terraform/
+*.tfstate*
+.aws-sam/

@@ -1,0 +1,12 @@
+name: reading-instructional-quality
+scale: [1, 2, 3, 4]
+pass_threshold: 3
+criteria:
+  - id: objectives_covered
+    prompt: "Does the reading cover every stated objective?"
+  - id: accuracy
+    prompt: "Are all technical claims current and correct?"
+  - id: clarity
+    prompt: "Plain, direct, concrete examples; no filler?"
+  - id: checks
+    prompt: "Are there understanding checks aligned to the objectives?"

@@ -1,0 +1,14 @@
+name: lab-instructional-quality
+scale: [1, 2, 3, 4]   # 1 reject, 4 excellent
+pass_threshold: 3
+criteria:
+  - id: objectives_measurable
+    prompt: "Are the objectives measurable (observable verbs) and matched by the content?"
+  - id: steps_reproducible
+    prompt: "Can a student follow the steps without guessing? Exact commands present?"
+  - id: verification_present
+    prompt: "Does each objective have a verification/assessment the student can show?"
+  - id: difficulty_appropriate
+    prompt: "Is scope/difficulty right for the course level and stated duration?"
+  - id: clarity
+    prompt: "Plain, direct, textbook style; no filler or AI-flavored padding?"

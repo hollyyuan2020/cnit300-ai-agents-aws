@@ -1,0 +1,14 @@
+# gates + tooling
+pyyaml>=6.0
+jsonschema>=4.0
+pytest>=8.0
+anthropic>=2.17
+pydantic>=2.0
+python-docx>=1.2
+markdown-it-py>=3.0
+# the sample modules the tooling tests run against (fixtures/modules)
+flask>=3.1.3
+jinja2>=3.1.6
+# CNIT 300 labs: AWS SDK, and moto to fake AWS in tests (no account, no cost)
+boto3>=1.40
+moto[all]>=5.1

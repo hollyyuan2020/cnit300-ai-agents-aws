@@ -1,0 +1,79 @@
+id: cnit381.w12.ai-agent
+title: "Building an AI Network Agent"
+course: CNIT381
+version: 1.0.1
+type: lab
+status: approved
+duration_min: 120
+authors: ["Holly Yuan"]
+last_updated: "2026-12-03"
+prerequisites: ["cnit381.w9.ansible", "cnit381.w11.restconf"]
+objectives:
+  - id: obj1
+    statement: "Build an MCP tool server that exposes show, configure, and save operations on network devices through netmiko"
+    bloom: apply
+    assessed_by: ["labs/net_mcp_server.py", "testing_results.real_mcp_handshake_lists_tools", "testing_results.show_tool_refuses_non_show_and_unknown_devices"]
+  - id: obj2
+    statement: "Explain how an AI agent loop chooses tools, runs them through an MCP client, and returns the results to the model until it can answer"
+    bloom: understand
+    assessed_by: ["testing_results.agent_runs_tool_then_answers", "deliverable.agent_page_screenshot"]
+  - id: obj3
+    statement: "Configure and verify routing and interface changes on R1, R2, and SW1 by giving the agent plain-English requests"
+    bloom: apply
+    assessed_by: ["deliverable.agent_page_screenshot"]
+  - id: obj4
+    statement: "Build a live dashboard that reads interface status directly from the devices, and confirm it reflects a change made by the agent"
+    bloom: apply
+    assessed_by: ["labs/network_app.py", "deliverable.dashboard_screenshot"]
+  - id: obj5
+    statement: "Extend the web app to show each tool call's device output, and publish the app through a password-protected tunnel"
+    bloom: create
+    assessed_by: ["deliverable.expander_screenshot", "testing_results.password_gate"]
+skills: ["mcp", "ai-agents", "tool-use", "netmiko", "streamlit", "network-automation", "eigrp"]
+equipment: ["cml-week9-topology (R1, R2, SW1, Ubuntu node)", "student-laptop"]
+software: ["python3", "mcp<2", "netmiko", "anthropic", "streamlit", "ntc-templates", "cloudflared"]
+content: content.md
+assets:
+  - "labs/net_mcp_server.py"
+  - "labs/network_app.py"
+validation:
+  technical:
+    - {type: "python-runs", cmd: "python3 -m pytest tests/ -q", expect: "passed"}
+  structural:
+    - every-objective-has-assessment
+    - prerequisites-resolve
+    - content-file-exists
+    - assets-exist
+  pedagogical:
+    rubric: lab.yaml
+deliverables:
+  - "Screenshot 1: Agent page after a configure request, showing the steps and the answer (obj2, obj3)"
+  - "Screenshot 2: a run with the device-output expander open (obj5)"
+  - "Screenshot 3: Live Dashboard showing all three devices' interfaces (obj4)"
+  - "Screenshot 4: README.md with the Week 12 section (weekly course log)"
+rubric: lab.yaml
+changelog: >-
+  1.0.1 approved by Holly Yuan (PR #11, 2026-12-04). SW1 moved from 192.168.100.3 to
+  192.168.100.4 in content.md and both lab files to match the Week 9 CML topology; this
+  resolves the addressing question from 1.0.0. Made by the orchestrator (lab-engineer).
+  1.0.0 approved by Holly Yuan (PR #6, 2026-12-03). Device addressing (SW1 at .3) still
+  to be confirmed against the Week 9 CML topology.
+  0.1.0 initial ingest from "CNIT381 Building An AI Network Agent.pdf". Changes from the
+  source: model claude-haiku-4-5 -> claude-haiku-5-5 (about 10x cheaper per token) with
+  max_tokens 1024 -> 16000 (Haiku 5.5 thinks by default and thinking counts toward the
+  limit) and output_config effort "low"; agent loop capped at MAX_ROUNDS = 10 and reports
+  the stop reason when there is no text answer; password gate added (APP_PASSWORD env var,
+  hmac.compare_digest) because the quick tunnel URL is public; UI moved into main() under
+  if __name__ == "__main__" so the functions can be tested; mcp pin "mcp<2.0" ->
+  "mcp>=1.25,<2" (2.x renamed FastMCP); st.dataframe use_container_width removed
+  (deprecated); key check prints only the first 7 characters instead of the whole key;
+  duplicate install step in Part 4 removed; the truncated dashboard step completed; the
+  TODO expander made its own Part with hints; week label Week 11 -> Week 12; troubleshooting
+  for APP_PASSWORD, MAX_ROUNDS, and MCP 2.x added. Fixes after evaluation revision 1:
+  run_show_command now refuses multi-line input (a "show ..." line followed by a config
+  line passed the startswith check and netmiko sent both); password compared as bytes so
+  non-ASCII passwords don't raise; chmod 600 on the key file; Part 6 opens a second
+  terminal and sets the key and password again before restarting the app.
+provenance:
+  generated_by: "ingest-lab skill"
+  reviewed_by: "Holly Yuan"

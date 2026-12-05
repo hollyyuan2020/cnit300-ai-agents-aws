@@ -1,0 +1,8 @@
+# The course this repo builds. Modules live in modules/; the evidence in research/.
+id: cnit300
+code: CNIT 300
+title: "Building AI Agents on AWS"
+# Every objective must cite a market signal from research/ (validation/test_traceability.py).
+traceability: required
+# Formats the module library assembles into (course map: next step, after the market scan).
+formats: [semester, ten-week, workshop]
