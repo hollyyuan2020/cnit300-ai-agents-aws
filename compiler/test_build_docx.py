@@ -118,3 +118,10 @@ def test_footer_has_version_and_page_fields(built):
     instrs = [f.get(qn("w:instr")) for f in footer._p.findall(qn("w:fldSimple"))]
     assert instrs == ["PAGE", "NUMPAGES"]
     assert doc.sections[0].different_first_page_header_footer
+
+
+def test_all_with_no_modules_builds_nothing(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(b, "MODULES", tmp_path)          # a new course: modules/ is empty
+    assert b.main(["--all", "--out", str(tmp_path / "out")]) == 0
+    assert "nothing to build" in capsys.readouterr().out
+
