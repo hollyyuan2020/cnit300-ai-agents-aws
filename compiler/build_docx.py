@@ -648,6 +648,9 @@ def main(argv=None) -> int:
     dirs = sorted(p for p in MODULES.iterdir() if (p / "module.yaml").exists()) if args.all \
         else [pathlib.Path(m) for m in args.modules]
     if not dirs:
+        if args.all:                       # a new course with no modules yet: nothing to build
+            print(f"no modules under {MODULES}; nothing to build")
+            return 0
         ap.error("give one or more module folders, or --all")
     for d in dirs:
         print(build(d, args.out))
