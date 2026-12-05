@@ -2,8 +2,11 @@
 id: cnit300
 code: CNIT 300
 title: "Building AI Agents on AWS"
-version: 0.3.0
+version: 1.0.0
+status: approved
+reviewed_by: "Holly Yuan"
 changelog:
+  - "1.0.0 (2026-12-05): approved by Holly Yuan. Module library, order, and formats accepted as drafted in 0.3.0; build first: m02 agent loop, m03 MCP tools, m04 evaluation and tracing; live AWS cost of about $9 per student for the semester accepted for personal paid accounts. No CNIT 371 association: the prerequisite is SAA-level skills only."
   - "0.3.0 (2026-12-05): Stout Store running scenario threaded through every module (business problem per lab, checkpoints, capstone on a business of the student's choice); finished the module library the v0.2 revision left half-written, so the map passes validation/test_course_map.py (see design notes, v0.3). Awaiting instructor review."
   - "0.2.0 (2026-12-05): re-pitched for advanced students and the AIP-C01 target (see design notes, v0.2). Awaiting instructor review."
   - "0.1.0 (2026-12-05): first course map."
