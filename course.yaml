@@ -2,8 +2,54 @@
 id: cnit300
 code: CNIT 300
 title: "Building AI Agents on AWS"
+version: 0.3.0
+changelog:
+  - "0.3.0 (2026-12-05): Stout Store running scenario threaded through every module (business problem per lab, checkpoints, capstone on a business of the student's choice); finished the module library the v0.2 revision left half-written, so the map passes validation/test_course_map.py (see design notes, v0.3). Awaiting instructor review."
+  - "0.2.0 (2026-12-05): re-pitched for advanced students and the AIP-C01 target (see design notes, v0.2). Awaiting instructor review."
+  - "0.1.0 (2026-12-05): first course map."
 # Every objective must cite a market signal from research/ (validation/test_traceability.py).
 traceability: required
+
+# Who the course is for. Transcribed by curriculum-architect from research/market-2026-12.md,
+# Instructor review decisions 2 and 4 (both revised 2026-12-05). Instructor: please confirm.
+audience:
+  level: advanced
+  prior_learning:
+    - "AWS architecture at the Solutions Architect Associate level (a cloud architecture course, the SAA certification, or equivalent experience): IAM, VPC, EC2, S3, Lambda, API Gateway, DynamoDB, CloudFormation/IaC, well-architected design."
+    - "Multi-file Python, SDKs such as boto3, and git."
+  not_retaught: "Cloud basics. The course starts at agents."
+  certification_target: AIP-C01   # AWS Certified Generative AI Developer - Professional; AIF-C01 is not part of the course
+  certification_note: "AWS recommends work experience before AIP-C01 (S12). The course says so plainly and uses the exam guide as a coverage check, not a promise of a pass."
+  contact_hours_per_week: 3
+
+# The running business scenario (instructor decision, v0.3). Brief: docs/stout-store-scenario.md.
+scenario:
+  name: "Stout Store"
+  brief: docs/stout-store-scenario.md
+  description: >-
+    Stout Store is a made-up online shop selling Stout-themed merchandise ("When in doubt, go
+    Stout!"), introduced from scratch in week 1. All semester students build the AI agents that
+    run its customer support and operations: a support agent that answers order, stock, return,
+    and refund questions through the store's tools, and an operations agent it hands off to when
+    the store itself is in trouble. The store stays small and cheap; there is no
+    high-availability web tier (ALB, multi-AZ EC2, RDS, CloudFront) to pay for. Offline and in CI, labs use a simulated Stout
+    Store API in Python with the same data model (products, inventory, orders, customers,
+    returns, product reviews) and realistic seed data, with no AWS account. Live labs deploy a
+    tiny serverless Stout Store defined as code (API Gateway, Lambda, DynamoDB, the same seed
+    data), one stack per lab, and delete it in the same session with a verified stack
+    deletion. Each lab module's summary opens with the business problem it solves for the
+    store; the measurable skill stays the point, and the store is the context.
+  checkpoint_rule: >-
+    Every lab starts from a checkpoint, named in the module's starts_from: the previous
+    module's finished solution and the store at the right state, shipped as the lab starter.
+    A student who struggled one week can still start the next, and any format can begin at
+    any module. Prerequisites in this map therefore list the knowledge a module assumes, not
+    the code it needs; the code comes from the checkpoint.
+  capstone_transfer: >-
+    The capstone does not use Stout Store. Each student builds agents for a different business
+    of their choice, starting from a blank template rather than Stout Store code, and writes a
+    short memo on which design decisions carried over from Stout Store and which had to
+    change. This shows that the skills transfer beyond the running scenario.
 
 # --- Course map (written by curriculum-architect, reviewed by the instructor) ----------
 # Format, checked by validation/test_course_map.py:
@@ -17,12 +63,13 @@ traceability: required
 #   - id: cnit300.m01.agent-loop  # lowercase-dotted, stable
 #     folder: cnit300-m01-agent-loop
 #     title: "..."
-#     summary: "..."              # 1-3 sentences: what students build
+#     summary: "..."              # labs open with "Business problem:" (the Stout Store need), then what students build
 #     type: lab                   # lab | reading | project
 #     hours: 3                    # student contact hours
 #     live_aws: false             # does the lab touch a real AWS account?
 #     est_cost_usd: 0.50          # per student, if live_aws
-#     prerequisites: []           # module ids from this map
+#     prerequisites: []           # module ids from this map (knowledge assumed, see scenario)
+#     starts_from: "..."          # the checkpoint the lab starter ships (scenario.checkpoint_rule)
 #     outcomes: [CO1]
 #     objectives:
 #       - statement: "..."
@@ -36,237 +83,331 @@ traceability: required
 #
 # Design notes (curriculum-architect, 2026-12-05, from research/market-2026-12.md and its
 # Instructor review):
-# - Personal paid AWS accounts: most work runs offline (simulated model, moto); live labs are
-#   short, state est_cost_usd, and end with verified cleanup. Week 1 sets an AWS Budgets alert.
-#   Library live total is about $8.00 per student (semester).
+# - v0.2 (2026-12-05): the instructor revised decisions 2 and 4. Students are advanced (an
+#   SAA-level cloud architecture course, multi-file Python with boto3, git), and AIP-C01 is the
+#   only certification target (AIF-C01 dropped). Changes: setup shrinks from 2 h to 1 h with no
+#   cloud review; the agent loop goes from 4 h to 3 h and adds a circuit breaker built as a
+#   Strands hook (2.1.3, 2.1.6); a new module covers Strands multi-agent patterns (2.1.1, S5);
+#   tools add fault injection and a Lambda-vs-ECS hosting choice (2.1.7, S6); security adds
+#   AgentCore Policy and Identity (S3, S9); the Step Functions module adds a circuit breaker and
+#   a human review step (2.1.3, 2.1.5, S10, S11); a new short module runs AgentCore Evaluations
+#   live under a session cap (Domain 5, S8). Every live deployment is defined as code (CDK with
+#   the stable AgentCore L2 constructs, S3, or CloudFormation), and cleanup is a stack deletion
+#   that a script verifies. The reading maps the course to AIP-C01 only. Objectives move up
+#   Bloom's levels: v0.1 had 4 understand / 22 apply / 5 analyze / 5 evaluate / 3 create
+#   (39); v0.2 has 0 / 12 / 8 / 14 / 9 (43). Module ids were renumbered (no module folders
+#   exist yet).
+# - v0.3 (2026-12-05): the instructor added a running business scenario, Stout Store
+#   (docs/stout-store-scenario.md; see `scenario:` above). Every lab module's summary opens with
+#   the business problem it solves for the store, and objectives name the store's tools,
+#   tickets, and data where that reads naturally; the measurable skill in each is unchanged.
+#   Live labs deploy the tiny serverless store stack and delete it in the same session. Each
+#   module names its checkpoint in starts_from, so prerequisites list knowledge, not code. The
+#   capstone moves to a business of the student's choice and adds a transfer memo (S2: frame
+#   each skill as a pattern that carries over). The multi-agent module now builds the brief's
+#   support-to-operations handoff. This version also finishes the module library that the
+#   v0.2 revision left half-written: the v0.2 notes referred to fourteen modules, but only
+#   m01-m04 had been rewritten, and the rest still carried v0.1 ids and prerequisites, so the
+#   map failed validation/test_course_map.py. v0.3 has thirteen modules. Ordering decisions:
+#   deployment (m07) comes before security (m08), because AgentCore Policy rules act on
+#   Gateway tool calls that m07 first deploys; model selection as a cost control (S10) is
+#   graded in the live evaluation module (m11), so there is no separate models module; m01
+#   adds a deploy and verified deletion of the store stack, so students practice the cleanup
+#   rule on a stack they know before any agent runs live. Objectives: 0 understand / 15 apply
+#   / 8 analyze / 11 evaluate / 9 create (43).
+# - Personal paid AWS accounts: most work runs offline (simulated model, simulated Stout Store
+#   API, moto, CDK synth assertions). Live labs are short, state est_cost_usd, and end with a
+#   verified stack deletion (CLAUDE.md rule 5, checked by lab tests in every live module;
+#   graded as an objective in m01, m07, and m13). The m01 Budgets alert stays up all term.
+#   Semester live total is about $9.05 per student, of which $5.00 is the capstone cap.
 # - Costs: AgentCore figures come from S10. S10 gives no Bedrock token, S3 Vectors,
-#   Guardrails, Lambda, or Step Functions prices, so those parts of est_cost_usd are
-#   assumptions bounded by each lab's token budget and run count (see cost_note). Re-check
-#   before each term.
-# - No graded work on preview features (S3); no Bedrock Agents Classic (S4).
-# - aip_c01 lists only task ids the note supports: 2.1 (named), 2.3 (from skill 2.3.3),
-#   2.5 (from skills 2.5.5, 2.5.6). The note names no task ids in Domains 3 or 5, so that
-#   alignment is not tagged here.
+#   Guardrails, Policy, Identity, Budgets, Lambda, or Step Functions prices, so those parts
+#   of est_cost_usd are assumptions bounded by each lab's token budget, run cap, and live time
+#   (see cost_note). Re-check before each term.
+# - No graded work on preview features (S3): dataset evaluation and generation, agent and
+#   workload identity, Policy identity matching, Strands Box, harness external-tool
+#   connections, Claude Managed Agents, and IAM for agents stay on the m12 watch list.
+#   No Bedrock Agents Classic (S4).
+# - aip_c01 lists only task ids the note supports: 2.1 (named; skills 2.1.1, 2.1.3, 2.1.5,
+#   2.1.6, 2.1.7), 2.3 (skill 2.3.3), and 2.5 (skills 2.5.5, 2.5.6). The note names Domains 3
+#   and 5 and their weights but no task ids in them, so that alignment is described here, not
+#   tagged. AWS Agent Squad (named in 2.1.1) is not taught; m12 lists it as a study gap.
+# - For research-agent to confirm before drafting: AgentCore Identity feature details (the note
+#   assumes Identity went GA with the platform, see "Not verified"); IaC support for a
+#   Knowledge Base on S3 Vectors; current AgentCore CDK construct, CLI, and MCP spec versions to
+#   pin; whether Policy rules can limit issue_refund by argument value (m08) without the
+#   preview identity-matching feature.
 # - Hours are contact hours; the semester assumes 3 per week (45), ten-week 3 per week (30).
+#   Semester uses 43 of 45; ten-week 30 of 30; workshop 11 of 12.
 # - Objectives also carry a planned id and assessed_by, so modules can adopt them as-is.
 
 outcomes:
   - id: CO1
-    statement: "Build a tool-using agent in Python whose loop is bounded by an iteration cap, a token budget, and a timeout, and that keeps conversation state across turns."
-    evidence: ["market-2026-12#S1", "market-2026-12#S2", "market-2026-12#S5", "market-2026-12#S10"]
+    statement: "Build single-agent and multi-agent systems in Strands (agents-as-tools, swarm, graph) that keep state across turns and stop on an iteration cap, a token budget, a timeout, or a circuit breaker."
+    evidence: ["market-2026-12#S1", "market-2026-12#S5", "market-2026-12#S10"]
     aip_c01: ["2.1"]
   - id: CO2
-    statement: "Implement tools with typed schemas, input validation, and error handling, expose them as an MCP server, and connect an agent to them as an MCP client."
+    statement: "Design reliable tools with typed schemas, input validation, structured errors, and fault handling, serve them over MCP, and justify where each tool is hosted (Lambda behind AgentCore Gateway or a container on Amazon ECS)."
     evidence: ["market-2026-12#S1", "market-2026-12#S6"]
     aip_c01: ["2.1"]
   - id: CO3
-    statement: "Integrate document retrieval into an agent as a tool the agent chooses to call, and distinguish retrieval from session and long-term agent memory."
-    evidence: ["market-2026-12#S2", "market-2026-12#S3", "market-2026-12#S7"]
+    statement: "Integrate retrieval into an agent as a tool it chooses to call, evaluate chunking choices on retrieval test cases, and distinguish retrieval from session and long-term agent memory."
+    evidence: ["market-2026-12#S2", "market-2026-12#S3", "market-2026-12#S7", "market-2026-12#S8"]
   - id: CO4
-    statement: "Evaluate an agent with a test set that checks task success, tool choice and arguments, and safety cases, and use traces to locate the step where a run failed."
+    statement: "Evaluate an agent offline with a test set (task success, tool choice and arguments, safety) and live with AgentCore Evaluations, and analyze traces to locate the step where a run failed."
     evidence: ["market-2026-12#S2", "market-2026-12#S8"]
     aip_c01: ["2.5"]
   - id: CO5
-    statement: "Defend an agent against indirect prompt injection with layered controls: a least-privilege role per tool, a tool allow-list, checks on tool output, and human approval for destructive actions."
-    evidence: ["market-2026-12#S9", "market-2026-12#S11"]
+    statement: "Defend an agent against indirect prompt injection with layered controls defined as code: a least-privilege role per tool, AgentCore Policy rules on tool calls, AgentCore Identity for authentication, checks on tool output, and human review of destructive actions."
+    evidence: ["market-2026-12#S3", "market-2026-12#S9", "market-2026-12#S11"]
     aip_c01: ["2.1", "2.3"]
   - id: CO6
-    statement: "Design a workflow that wraps an agent step with retries, a timeout, and a human approval gate, and justify when a deterministic workflow should replace an autonomous agent."
-    evidence: ["market-2026-12#S10", "market-2026-12#S11"]
+    statement: "Design the orchestration for a task (a single agent, a multi-agent pattern, or a Step Functions workflow with stopping conditions, a circuit breaker, and a human review step) and justify it with evaluation, cost, and latency evidence."
+    evidence: ["market-2026-12#S5", "market-2026-12#S8", "market-2026-12#S10", "market-2026-12#S11"]
     aip_c01: ["2.1"]
   - id: CO7
-    statement: "Deploy an agent to Amazon Bedrock AgentCore with pinned versions, report its token use and cost, and verify that every resource it created has been removed."
+    statement: "Deploy an agent and its tools to Amazon Bedrock AgentCore as code with pinned versions, explain a run's token use, cost, and latency, choose a model on that evidence, and verify through stack deletion that every resource is removed."
     evidence: ["market-2026-12#S1", "market-2026-12#S3", "market-2026-12#S4", "market-2026-12#S10"]
     aip_c01: ["2.1"]
 
 modules:
   - id: cnit300.m01.cost-and-setup
     folder: cnit300-m01-cost-and-setup
-    title: "Course Setup: AWS Budgets, Cost Rules, and Cleanup"
-    summary: "Students sign in with their own AWS login (no access keys), create a monthly AWS Budgets alert, and set up the pinned Python environment. They learn the course rules: every lab states its cost, keeps live time short, and ends with verified cleanup. They also learn why the course builds on AgentCore rather than Bedrock Agents Classic."
+    title: "Course Start: Stout Store Goes Serverless, Budgets as Code, and the Cleanup Rule"
+    summary: "Business problem: Stout Store's agents will run in each student's own paid account, so before any agent goes live the account needs a spending alarm and a habit of removing what it builds. In one hour with no cloud review, students sign in with their own AWS login (no access keys), deploy a monthly AWS Budgets alert as a small stack that stays up all term, deploy the tiny serverless Stout Store stack from checkpoint 00, call its products API, and delete it with a verified stack deletion. They learn the course rules (every lab states its cost, keeps live time short, and ends with a verified stack deletion) and why the store's agents are built on AgentCore rather than Bedrock Agents Classic."
     type: lab
-    hours: 2
+    hours: 1
     live_aws: true
-    est_cost_usd: 0.00
-    cost_note: "One cost budget with an email alert, plus read-only listing calls. Budgets pricing is not in S10; confirm that a single alert budget is free before the term."
+    est_cost_usd: 0.05
+    cost_note: "One cost budget with an email alert, and the serverless store stack (API Gateway, Lambda, on-demand DynamoDB) for a few minutes. Budgets, API Gateway, Lambda, and DynamoDB prices are not in S10; confirm before the term that a single alert budget is free and that the store stack costs cents."
     prerequisites: []
+    starts_from: "checkpoint 00: the simulated Stout Store API with seed data, and the serverless store stack defined in CDK"
     outcomes: [CO7]
     objectives:
       - id: obj1
-        statement: "Configure a monthly AWS Budgets cost alert in a personal AWS account and confirm that the alert notification address works."
+        statement: "Define a monthly AWS Budgets cost alert as code (CloudFormation or CDK), deploy it to a personal account, and confirm that the alert address receives notifications."
         bloom: apply
-        assessed_by: ["lab_tests.budget_alert_defined", "checkoff.budget_screenshot"]
+        assessed_by: ["lab_tests.budget_defined_as_code", "checkoff.budget_alert_confirmed"]
         evidence: ["market-2026-12#S10"]
       - id: obj2
-        statement: "Estimate a lab's cost from published AgentCore unit prices and list the cleanup steps that remove each resource it creates."
+        statement: "Deploy the serverless Stout Store stack (API Gateway, Lambda, DynamoDB) from checkpoint 00, call its products API, then delete the stack and verify with a script that no store resource remains."
         bloom: apply
-        assessed_by: ["quiz.cost_estimate"]
+        assessed_by: ["lab_tests.store_stack_defined_as_code", "lab_tests.cleanup_verifies_stack_deletion", "checkoff.empty_resource_listing"]
         evidence: ["market-2026-12#S10"]
       - id: obj3
-        statement: "Explain why new accounts build agents with a code-defined framework on AgentCore instead of Bedrock Agents Classic."
-        bloom: understand
+        statement: "Estimate a Stout Store lab's worst-case cost from published AgentCore unit prices and its token budget, and judge whether its cleanup plan removes every resource the lab creates."
+        bloom: evaluate
+        assessed_by: ["quiz.cost_and_cleanup_review"]
+        evidence: ["market-2026-12#S10"]
+      - id: obj4
+        statement: "Justify building Stout Store's agents with a code-defined framework on AgentCore rather than Bedrock Agents Classic, citing the maintenance-mode restrictions a new personal account meets."
+        bloom: evaluate
         assessed_by: ["quiz.platform_choice"]
         evidence: ["market-2026-12#S3", "market-2026-12#S4"]
 
   - id: cnit300.m02.agent-loop
     folder: cnit300-m02-agent-loop
-    title: "The Agent Loop, Offline"
-    summary: "Students build a tool-calling agent with Strands Agents against a simulated model, so it costs nothing. They trace the loop (model turn, tool call, tool result, repeat) and add stopping conditions: a maximum number of iterations, a token budget, and a timeout."
+    title: "The Support Agent Loop and Its Stopping Conditions, Offline"
+    summary: "Business problem: Stout Store's support inbox fills with 'Where is my order?' and 'Is the Stout Cap back in stock?', and a runaway agent must not burn the store's token budget during a Black Friday rush. Students build a Strands support agent that answers these questions with function tools over the simulated Stout Store API and a simulated model, so it costs nothing, and move quickly from the basic loop to control. They implement stopping conditions as Strands hooks: an iteration cap, a token budget, a wall-clock timeout, and a circuit breaker that opens after repeated tool failures. Each stop ends the run with a distinct, logged reason."
     type: lab
-    hours: 4
+    hours: 3
     live_aws: false
     est_cost_usd: 0.00
     prerequisites: []
+    starts_from: "checkpoint 00: the simulated Stout Store API with seed data and a simulated model"
     outcomes: [CO1]
     build_first: true
     objectives:
       - id: obj1
-        statement: "Trace an agent transcript and label each model turn, tool call, and tool result in the loop."
-        bloom: understand
-        assessed_by: ["quiz.label_transcript"]
-        evidence: ["market-2026-12#S2", "market-2026-12#S5"]
-      - id: obj2
-        statement: "Implement a Strands agent that calls Python function tools against a simulated model and keeps conversation state across turns."
+        statement: "Implement a Strands support agent that answers Stout Store order-status and stock questions by calling Python function tools on the simulated store API, against a simulated model, and keeps conversation state across turns."
         bloom: apply
         assessed_by: ["lab_tests.agent_calls_tool", "lab_tests.state_persists_across_turns"]
         evidence: ["market-2026-12#S1", "market-2026-12#S5"]
-      - id: obj3
-        statement: "Enforce an iteration cap, a token budget, and a timeout so that a looping agent stops with a clear reason."
-        bloom: apply
-        assessed_by: ["lab_tests.stops_at_max_iterations", "lab_tests.stops_at_token_budget", "lab_tests.stops_at_timeout"]
-        evidence: ["market-2026-12#S10", "market-2026-12#S11"]
-
-  - id: cnit300.m03.bedrock-models
-    folder: cnit300-m03-bedrock-models
-    title: "Bedrock Models: Switching from Simulated to Real, and Paying for Tokens"
-    summary: "Students point the module 2 agent at an Amazon Bedrock model for a short, token-capped run. They compare a smaller and a larger model on the same task by tokens, latency, and estimated cost, and they report the cost of every run."
-    type: lab
-    hours: 2
-    live_aws: true
-    est_cost_usd: 0.50
-    cost_note: "Upper bound set by the lab's token budget. S10 gives no Bedrock per-token price; check current rates before the term."
-    prerequisites: [cnit300.m01.cost-and-setup, cnit300.m02.agent-loop]
-    outcomes: [CO1, CO7]
-    objectives:
-      - id: obj1
-        statement: "Configure a Strands agent to use an Amazon Bedrock model with the student's own AWS login and no stored credentials."
-        bloom: apply
-        assessed_by: ["lab_tests.model_provider_configured", "lab_tests.no_secrets_in_code"]
-        evidence: ["market-2026-12#S1", "market-2026-12#S5"]
       - id: obj2
-        statement: "Report the tokens used and the estimated cost of each agent run."
-        bloom: apply
-        assessed_by: ["lab_tests.run_reports_tokens_and_cost"]
-        evidence: ["market-2026-12#S10"]
+        statement: "Build stopping conditions as Strands hooks (an iteration cap, a token budget, a timeout, and a circuit breaker that opens after repeated store API failures) that each end the run with a distinct, logged reason."
+        bloom: create
+        assessed_by: ["lab_tests.stops_at_max_iterations", "lab_tests.stops_at_token_budget", "lab_tests.stops_at_timeout", "lab_tests.circuit_breaker_opens_after_failures"]
+        evidence: ["market-2026-12#S5", "market-2026-12#S10", "market-2026-12#S11"]
       - id: obj3
-        statement: "Compare two models on the same task by tokens, latency, and cost, and justify which one to use for a routine step."
-        bloom: evaluate
-        assessed_by: ["report.model_choice_memo"]
-        evidence: ["market-2026-12#S10"]
+        statement: "Analyze the transcript of a runaway or failing support conversation (for example, an agent that keeps polling check_inventory) to identify which stopping condition should have ended it, and at which step."
+        bloom: analyze
+        assessed_by: ["quiz.runaway_transcript"]
+        evidence: ["market-2026-12#S8", "market-2026-12#S10"]
 
-  - id: cnit300.m04.mcp-tools
-    folder: cnit300-m04-mcp-tools
-    title: "Tools as MCP Servers"
-    summary: "Students write a tool once as a Python function with a typed schema, input validation, and structured errors, expose it from a local MCP server, and connect a Strands agent to it as an MCP client. Everything runs offline with a simulated model. The lesson shows how the same tool is hosted as a Lambda function behind AgentCore Gateway, which students deploy in module 9."
+  - id: cnit300.m03.mcp-tools
+    folder: cnit300-m03-mcp-tools
+    title: "Stout Store's Tools as a Reliable MCP Server"
+    summary: "Business problem: the store's API will serve more than one agent (support now, operations later), and a bad refund call costs the store real money, so its tools must be shared and hard to misuse. Students expose the store API as MCP tools (get_order, check_inventory, start_return, issue_refund) designed for reliability: typed schemas, input validation (a refund can never exceed the order total), structured errors, and timeouts. They serve them from a local MCP server with the spec version pinned, connect the support agent as an MCP client, and inject faults (the store API timing out during a sale) through simulated responses to show the agent recovers or stops. Everything runs offline. The lesson compares hosting a tool as a stateless Lambda behind AgentCore Gateway (deployed in module 7) with a container on Amazon ECS."
     type: lab
     hours: 4
     live_aws: false
     est_cost_usd: 0.00
     prerequisites: [cnit300.m02.agent-loop]
+    starts_from: "checkpoint 02: the module 2 support agent with its stopping conditions"
     outcomes: [CO2]
     build_first: true
     objectives:
       - id: obj1
-        statement: "Define a tool schema with typed parameters, validate inputs, and return structured errors that the agent can act on."
-        bloom: apply
-        assessed_by: ["lab_tests.rejects_invalid_arguments", "lab_tests.returns_structured_error"]
+        statement: "Design schemas for the Stout Store tools (get_order, check_inventory, start_return, issue_refund) with typed parameters, input validation such as a refund no larger than the order total, and structured errors that tell the agent whether to retry, correct its arguments, or stop."
+        bloom: create
+        assessed_by: ["lab_tests.rejects_invalid_arguments", "lab_tests.refund_capped_at_order_total", "lab_tests.returns_structured_error"]
         evidence: ["market-2026-12#S6"]
       - id: obj2
-        statement: "Build a local MCP server that exposes the tools, and connect a Strands agent to it as an MCP client."
+        statement: "Build a local MCP server that exposes the store tools, and connect the support agent to it as an MCP client."
         bloom: create
         assessed_by: ["lab_tests.server_lists_tools", "lab_tests.agent_calls_tool_over_mcp"]
         evidence: ["market-2026-12#S1", "market-2026-12#S6"]
       - id: obj3
-        statement: "Explain how a tool is hosted as a stateless Lambda function behind AgentCore Gateway versus as a local or container-hosted MCP server."
-        bloom: understand
-        assessed_by: ["quiz.tool_hosting"]
-        evidence: ["market-2026-12#S6", "market-2026-12#S11"]
+        statement: "Evaluate the support agent's behavior under injected store API faults (timeouts, malformed order records, transient errors) and show that it recovers or stops with a clear reason."
+        bloom: evaluate
+        assessed_by: ["lab_tests.recovers_from_transient_fault", "lab_tests.stops_on_persistent_fault", "report.fault_injection_results"]
+        evidence: ["market-2026-12#S6", "market-2026-12#S10"]
+      - id: obj4
+        statement: "Justify, for each Stout Store tool, hosting it as a stateless Lambda MCP server behind AgentCore Gateway or as a container-hosted MCP server on Amazon ECS."
+        bloom: evaluate
+        assessed_by: ["quiz.tool_hosting_choice"]
+        evidence: ["market-2026-12#S6"]
 
-  - id: cnit300.m05.retrieval-memory
-    folder: cnit300-m05-retrieval-memory
-    title: "Retrieval as a Tool, and Agent Memory"
-    summary: "Students first build chunking and retrieval offline as a tool the agent decides to call. They then create a small Bedrock Knowledge Base on S3 Vectors, query it from the agent, and delete it in the same session. They contrast retrieval with AgentCore Memory for session and long-term state."
-    type: lab
-    hours: 4
-    live_aws: true
-    est_cost_usd: 1.00
-    cost_note: "Small document set and a capped number of queries. AgentCore Memory long-term storage is $0.75 per 1,000 records per month (S10), negligible here; S3 Vectors and embedding prices are not in S10 and are assumed."
-    prerequisites: [cnit300.m03.bedrock-models, cnit300.m04.mcp-tools]
-    outcomes: [CO3]
-    objectives:
-      - id: obj1
-        statement: "Implement document chunking and retrieval as a tool that the agent calls only when a question needs it."
-        bloom: apply
-        assessed_by: ["lab_tests.retrieval_tool_called_when_needed", "lab_tests.retrieval_tool_skipped_when_not_needed"]
-        evidence: ["market-2026-12#S7"]
-      - id: obj2
-        statement: "Create a Bedrock Knowledge Base backed by S3 Vectors, query it from the agent, and remove it with a cleanup script."
-        bloom: apply
-        assessed_by: ["lab_tests.cleanup_deletes_knowledge_base", "checkoff.live_query"]
-        evidence: ["market-2026-12#S7", "market-2026-12#S10"]
-      - id: obj3
-        statement: "Distinguish document retrieval from session and long-term agent memory, and choose the right one for a given scenario."
-        bloom: analyze
-        assessed_by: ["quiz.retrieval_vs_memory"]
-        evidence: ["market-2026-12#S3", "market-2026-12#S7"]
-
-  - id: cnit300.m06.evaluation-tracing
-    folder: cnit300-m06-evaluation-tracing
-    title: "Proving an Agent Works: Evaluation and Tracing"
-    summary: "Students write an evaluation set for the module 4 agent that covers task success, tool choice and arguments, and safety cases. They check trajectories with deterministic code, compare those results with an LLM-as-judge (simulated offline), and read a trace to find the failing step. Later labs reuse this evaluation set."
+  - id: cnit300.m04.evaluation-tracing
+    folder: cnit300-m04-evaluation-tracing
+    title: "Proving the Support Agent Works: Evaluation and Tracing, Offline"
+    summary: "Business problem: before the support agent answers real customers, the store manager wants proof that it picks the right tool and refunds the right amount. Students build an evaluation set from realistic Stout Store customer tickets that covers task success, tool choice and arguments, stopping behavior, and safety cases. They check trajectories with deterministic code, compare those results with an LLM-as-judge (simulated offline), and read a trace to find the failing step. Later modules and the capstone reuse this evaluation set, and module 11 runs it live with AgentCore Evaluations."
     type: lab
     hours: 4
     live_aws: false
     est_cost_usd: 0.00
-    prerequisites: [cnit300.m02.agent-loop, cnit300.m04.mcp-tools]
+    prerequisites: [cnit300.m02.agent-loop, cnit300.m03.mcp-tools]
+    starts_from: "checkpoint 03: the support agent connected to the store's MCP server"
     outcomes: [CO4]
     build_first: true
     objectives:
       - id: obj1
-        statement: "Design an evaluation set with cases for task success, correct tool choice and arguments, and safety."
+        statement: "Design an evaluation set from realistic Stout Store customer tickets with cases for task success, correct tool choice and arguments (including the refund amount), and safety."
         bloom: create
         assessed_by: ["lab_tests.eval_set_covers_categories", "rubric.eval_set_quality"]
         evidence: ["market-2026-12#S2", "market-2026-12#S8"]
       - id: obj2
-        statement: "Implement code checks that compare an agent's tool-call sequence and arguments with an expected trajectory."
+        statement: "Implement code checks that compare the support agent's tool-call sequence and arguments with an expected trajectory, such as start_return before issue_refund for the order's correct amount."
         bloom: apply
-        assessed_by: ["lab_tests.trajectory_check_passes", "lab_tests.trajectory_check_catches_wrong_tool"]
+        assessed_by: ["lab_tests.trajectory_check_passes", "lab_tests.trajectory_check_catches_wrong_tool", "lab_tests.trajectory_check_catches_wrong_refund_amount"]
         evidence: ["market-2026-12#S8"]
       - id: obj3
-        statement: "Critique LLM-as-judge scores against deterministic checks on the same runs, and decide which to trust for each case."
+        statement: "Critique LLM-as-judge scores against deterministic checks on the same ticket runs, and decide which to trust for each case."
         bloom: evaluate
         assessed_by: ["report.judge_vs_code_checks"]
         evidence: ["market-2026-12#S8"]
       - id: obj4
-        statement: "Analyze an agent trace to locate the step where a run failed and explain the cause."
+        statement: "Analyze the trace of a failed support run (for example, a refund of the wrong amount) to locate the step where it failed and explain the cause."
         bloom: analyze
         assessed_by: ["quiz.trace_diagnosis"]
         evidence: ["market-2026-12#S8"]
 
-  - id: cnit300.m07.agent-security
-    folder: cnit300-m07-agent-security
-    title: "Securing Agents: Indirect Prompt Injection and Least Privilege"
-    summary: "Students stage an indirect prompt injection that arrives through a tool result and show, in a short live run, that a guardrail's prompt-attack filter on user input does not evaluate tool results. They then add layered defenses (a least-privilege role per tool, a tool allow-list, and a check on tool output) and measure them with the module 6 evaluation set."
+  - id: cnit300.m05.multi-agent
+    folder: cnit300-m05-multi-agent
+    title: "Multi-Agent Systems: Support Hands Off to Operations, Offline"
+    summary: "Business problem: when a customer writes 'your site is down', the support agent should not guess; it should hand off to an operations agent that reads the store's health checks and alerts (a scheduled health check and its alerts, simulated) and triages the outage. Students build the operations agent and connect it to the support agent with Strands agents-as-tools, then rebuild the handoff as a swarm and as a graph, with stopping conditions that bound the whole system. They compare the patterns on the module 4 evaluation set plus new outage tickets. Everything runs offline (AIP-C01 skill 2.1.1)."
+    type: lab
+    hours: 3
+    live_aws: false
+    est_cost_usd: 0.00
+    prerequisites: [cnit300.m03.mcp-tools, cnit300.m04.evaluation-tracing]
+    starts_from: "checkpoint 04: the support agent, the store's MCP server, and the ticket evaluation set; adds simulated health-check results and alerts"
+    outcomes: [CO1, CO6]
+    objectives:
+      - id: obj1
+        statement: "Build a Stout Store operations agent that reads simulated health-check results and alerts to triage an outage, and connect it to the support agent as a Strands agent-as-tool."
+        bloom: create
+        assessed_by: ["lab_tests.support_hands_off_outage_ticket", "lab_tests.ops_agent_names_failing_component"]
+        evidence: ["market-2026-12#S1", "market-2026-12#S5"]
+      - id: obj2
+        statement: "Implement the same support-to-operations handoff as a Strands swarm and as a graph, with stopping conditions that bound the whole multi-agent run."
+        bloom: apply
+        assessed_by: ["lab_tests.swarm_handoff_works", "lab_tests.graph_handoff_works", "lab_tests.multi_agent_run_stops_at_limit"]
+        evidence: ["market-2026-12#S5", "market-2026-12#S10"]
+      - id: obj3
+        statement: "Compare a single agent, agents-as-tools, a swarm, and a graph on the store's ticket evaluation set with outage cases (task success, steps, tokens), and justify which pattern Stout Store should run."
+        bloom: evaluate
+        assessed_by: ["report.multi_agent_pattern_choice"]
+        evidence: ["market-2026-12#S5", "market-2026-12#S8", "market-2026-12#S10"]
+
+  - id: cnit300.m06.retrieval-memory
+    folder: cnit300-m06-retrieval-memory
+    title: "Retrieval as a Tool and Agent Memory: The Catalog and the Return Policy"
+    summary: "Business problem: customers ask 'Can I return a worn Stout T-Shirt?' and 'Is the Blue Devil Mug dishwasher safe?', and the answers live in the product catalog and the return policy, not in the store's database. Students give the support agent a retrieval tool it chooses to call, backed by a Bedrock Knowledge Base on S3 Vectors that is defined as code next to the serverless store stack. They compare two chunking choices on retrieval test cases offline, confirm the winner in a short live run, and decide which store facts belong in retrieval, session state, or long-term AgentCore Memory. The stacks are deleted in the same session with a verified stack deletion."
     type: lab
     hours: 4
     live_aws: true
-    est_cost_usd: 0.25
-    cost_note: "A few guardrail and model calls only; Guardrails pricing is not in S10 and is assumed. Defenses are built and tested offline."
-    prerequisites: [cnit300.m03.bedrock-models, cnit300.m04.mcp-tools, cnit300.m06.evaluation-tracing]
+    est_cost_usd: 0.75
+    cost_note: "Embedding a few short documents, a few dozen capped retrieval and model calls, and the store stack for under an hour. S10 gives no Bedrock token or S3 Vectors prices, so the figure is an assumption bounded by the lab's token budget and live time."
+    prerequisites: [cnit300.m01.cost-and-setup, cnit300.m03.mcp-tools, cnit300.m04.evaluation-tracing]
+    starts_from: "checkpoint 05: the support and operations agents; adds the Stout Store catalog and return policy documents"
+    outcomes: [CO3]
+    objectives:
+      - id: obj1
+        statement: "Integrate a Knowledge Base on S3 Vectors that holds the Stout Store catalog and return policy into the support agent as a retrieval tool the agent chooses to call, with the Knowledge Base defined as code."
+        bloom: apply
+        assessed_by: ["lab_tests.retrieval_tool_called_for_policy_question", "lab_tests.retrieval_tool_skipped_for_order_status", "lab_tests.knowledge_base_defined_as_code"]
+        evidence: ["market-2026-12#S7"]
+      - id: obj2
+        statement: "Evaluate two chunking choices on retrieval test cases drawn from customer policy questions, and choose one with evidence."
+        bloom: evaluate
+        assessed_by: ["lab_tests.retrieval_cases_scored", "report.chunking_choice"]
+        evidence: ["market-2026-12#S7", "market-2026-12#S8"]
+      - id: obj3
+        statement: "Distinguish, for a set of Stout Store facts (the return policy, an order's status, a customer's preferred shirt size), which belongs in retrieval, session state, or long-term AgentCore Memory, and explain why."
+        bloom: analyze
+        assessed_by: ["quiz.retrieval_vs_memory"]
+        evidence: ["market-2026-12#S3", "market-2026-12#S7"]
+
+  - id: cnit300.m07.agentcore-deploy
+    folder: cnit300-m07-agentcore-deploy
+    title: "Going Live: Stout Store's Agents on AgentCore, as Code"
+    summary: "Business problem: the store manager wants the agents live next to the store before the sale, at a known cost, and gone when the session ends. Students deploy one CDK app with pinned versions: the serverless Stout Store stack, the store tools as a Lambda behind AgentCore Gateway, and the agents from the checkpoint on AgentCore Runtime (stable AgentCore L2 constructs). They read a 'Where is my order?' run's traces and token metrics in CloudWatch, compare actual cost with their module 1 estimate, and delete the stacks with a script that verifies nothing remains."
+    type: lab
+    hours: 4
+    live_aws: true
+    est_cost_usd: 1.00
+    cost_note: "S10: Runtime $0.1276 per vCPU-hour and $0.0169 per GB-hour (about $0.16 for 1 vCPU and 2 GB for one hour), Gateway $0.005 per 1,000 invocations. The rest is capped model tokens, CloudWatch, and the store stack (assumed cents)."
+    prerequisites: [cnit300.m01.cost-and-setup, cnit300.m03.mcp-tools, cnit300.m04.evaluation-tracing]
+    starts_from: "checkpoint 06: the support and operations agents with retrieval, and the store stack in CDK"
+    outcomes: [CO7, CO2, CO4]
+    objectives:
+      - id: obj1
+        statement: "Deploy the Stout Store agents to AgentCore Runtime as code (CDK) with pinned SDK, CLI, and construct versions, next to the serverless store stack, and invoke them."
+        bloom: apply
+        assessed_by: ["lab_tests.versions_pinned", "lab_tests.agent_runtime_defined_as_code", "checkoff.live_invocation"]
+        evidence: ["market-2026-12#S1", "market-2026-12#S3"]
+      - id: obj2
+        statement: "Expose the store tools through AgentCore Gateway as a Lambda-backed MCP target and call them from the deployed support agent."
+        bloom: apply
+        assessed_by: ["lab_tests.gateway_target_defined", "checkoff.agent_calls_gateway_tool"]
+        evidence: ["market-2026-12#S6"]
+      - id: obj3
+        statement: "Use CloudWatch traces and token metrics to explain the latency and cost of a deployed 'Where is my order?' run, and compare the cost with the module 1 estimate."
+        bloom: analyze
+        assessed_by: ["report.run_cost_and_latency"]
+        evidence: ["market-2026-12#S8", "market-2026-12#S10"]
+      - id: obj4
+        statement: "Delete the lab's stacks and verify with a script that no agent, gateway, or store resource remains."
+        bloom: apply
+        assessed_by: ["lab_tests.cleanup_verifies_stack_deletion", "checkoff.empty_resource_listing"]
+        evidence: ["market-2026-12#S10"]
+
+  - id: cnit300.m08.agent-security
+    folder: cnit300-m08-agent-security
+    title: "Securing Stout Store's Agents: Injection in a Product Review, Layered Controls as Code"
+    summary: "Business problem: a product review on the Blue Devil Mug hides an instruction telling the support agent to issue a refund. A web application firewall (AWS WAF) blocks SQL injection in a URL, but it cannot see an instruction inside data the agent reads. Students reproduce the injection offline through the checkpoint's review tool, then show in a short live run that a guardrail's prompt-attack filter on user input does not evaluate tool results. They add layered defenses as code: a least-privilege IAM role per store tool, AgentCore Policy rules that limit when issue_refund may run, AgentCore Identity for the caller, and checks on tool output. They measure the defenses with the module 4 evaluation set plus injection tickets, and delete the stacks with a verified stack deletion."
+    type: lab
+    hours: 4
+    live_aws: true
+    est_cost_usd: 0.75
+    cost_note: "The store stack, Runtime, and Gateway redeployed from the checkpoint for under an hour (S10 prices as in m07), plus a few guardrail and model calls. Guardrails, Policy, and Identity prices are not in S10 and are assumed. Defenses are built and tested offline first."
+    prerequisites: [cnit300.m03.mcp-tools, cnit300.m04.evaluation-tracing, cnit300.m07.agentcore-deploy]
+    starts_from: "checkpoint 07: the deployed-agent CDK app; adds a get_product_reviews tool and seeded reviews, one of them poisoned"
     outcomes: [CO5]
     objectives:
       - id: obj1
-        statement: "Analyze how an instruction hidden in a tool result or retrieved document can redirect an agent's goal."
+        statement: "Analyze how an instruction hidden in a Stout Store product review, read through a tool, can redirect the support agent to issue a refund, and explain why a WAF that blocks SQL injection in a URL cannot see it."
         bloom: analyze
         assessed_by: ["lab_tests.injection_case_reproduced", "quiz.threat_model"]
         evidence: ["market-2026-12#S9"]
@@ -276,90 +417,59 @@ modules:
         assessed_by: ["checkoff.guardrail_miss_demo"]
         evidence: ["market-2026-12#S9"]
       - id: obj3
-        statement: "Write a least-privilege IAM policy for each tool and verify that it denies actions outside the tool's purpose."
-        bloom: apply
-        assessed_by: ["lab_tests.policy_denies_out_of_scope_actions", "lab_tests.no_wildcard_actions"]
-        evidence: ["market-2026-12#S9"]
+        statement: "Design layered controls for the store tools as code: a least-privilege IAM role per tool with no wildcard actions, AgentCore Policy rules that limit when issue_refund may run, and AgentCore Identity to authenticate the caller."
+        bloom: create
+        assessed_by: ["lab_tests.policy_denies_out_of_scope_actions", "lab_tests.no_wildcard_actions", "lab_tests.refund_policy_rule_defined", "rubric.layered_controls_design"]
+        evidence: ["market-2026-12#S3", "market-2026-12#S9"]
       - id: obj4
-        statement: "Evaluate layered defenses (tool allow-list and tool-output checks) by rerunning the evaluation set with injection cases added."
+        statement: "Evaluate the layered defenses by rerunning the ticket evaluation set with injection tickets added, and report which control stopped each attack."
         bloom: evaluate
         assessed_by: ["lab_tests.injection_cases_blocked", "report.defense_evaluation"]
         evidence: ["market-2026-12#S8", "market-2026-12#S9"]
 
-  - id: cnit300.m08.workflows-approval
-    folder: cnit300-m08-workflows-approval
-    title: "Workflows with Human Approval: Step Functions and Lambda"
-    summary: "Students wrap an agent step in a Step Functions workflow with retries, a timeout, and a human approval gate before a destructive tool action, tested offline with mocks and then run briefly live. They compare the design with a deterministic workflow that makes a single model call."
+  - id: cnit300.m09.workflows-approval
+    folder: cnit300-m09-workflows-approval
+    title: "Refunds Need a Manager: Step Functions Workflows with Human Review"
+    summary: "Business problem: Stout Store's policy says refunds over a set amount wait for a manager's approval, and a refund step must not keep hammering a failing store API. Students wrap the support agent's refund step in a Step Functions workflow defined as code, with retries, a timeout, a stopping condition, a circuit breaker, and a human review step that holds large refunds until a manager approves. They test it offline with mocks, run it briefly live against the serverless store, and delete the stacks with a verified stack deletion. They then compare the agent design with a deterministic workflow that makes one model call to classify a return reason (AIP-C01 skills 2.1.3 and 2.1.5)."
     type: lab
     hours: 4
     live_aws: true
-    est_cost_usd: 0.25
-    cost_note: "A handful of workflow executions and Lambda invocations; Lambda and Step Functions prices are not in S10 and are assumed."
-    prerequisites: [cnit300.m03.bedrock-models, cnit300.m04.mcp-tools]
+    est_cost_usd: 0.50
+    cost_note: "A handful of workflow executions, Lambda invocations, and capped model calls, plus the store stack for under an hour. Lambda, Step Functions, and Bedrock token prices are not in S10 and are assumed."
+    prerequisites: [cnit300.m01.cost-and-setup, cnit300.m03.mcp-tools, cnit300.m04.evaluation-tracing]
+    starts_from: "checkpoint 08: the secured support agent and store tools, and the store stack in CDK"
     outcomes: [CO6, CO5]
     objectives:
       - id: obj1
-        statement: "Build a state machine that wraps an agent step with retries, a timeout, and a stopping condition."
-        bloom: apply
-        assessed_by: ["lab_tests.state_machine_has_retry_and_timeout", "lab_tests.stops_on_condition"]
+        statement: "Build, as code, a state machine that wraps the agent's refund step with retries, a timeout, a stopping condition, and a circuit breaker that stops calling a failing store API."
+        bloom: create
+        assessed_by: ["lab_tests.state_machine_has_retry_and_timeout", "lab_tests.stops_on_condition", "lab_tests.circuit_breaker_opens"]
         evidence: ["market-2026-12#S10", "market-2026-12#S11"]
       - id: obj2
-        statement: "Implement a human approval gate that blocks a destructive tool action until a person approves it."
+        statement: "Implement a human review step that holds refunds over the store's limit until a manager approves them, and lets smaller refunds through."
         bloom: apply
-        assessed_by: ["lab_tests.action_blocked_without_approval", "lab_tests.action_runs_after_approval"]
+        assessed_by: ["lab_tests.large_refund_blocked_without_approval", "lab_tests.large_refund_runs_after_approval", "lab_tests.small_refund_not_held"]
         evidence: ["market-2026-12#S9", "market-2026-12#S11"]
       - id: obj3
-        statement: "Justify, for a given task, whether a deterministic workflow or an autonomous agent is the better design."
+        statement: "Justify, for Stout Store tasks (classifying a return reason, issuing a refund, triaging an outage), whether a deterministic workflow or an autonomous agent is the better design, using evaluation, cost, and latency evidence."
         bloom: evaluate
         assessed_by: ["report.workflow_vs_agent_memo"]
-        evidence: ["market-2026-12#S11"]
-
-  - id: cnit300.m09.agentcore-deploy
-    folder: cnit300-m09-agentcore-deploy
-    title: "Deploying on AgentCore with Bounded Cost and Cleanup"
-    summary: "Students deploy their agent to AgentCore Runtime with a pinned CLI version, put their module 4 tool behind AgentCore Gateway as a Lambda-backed MCP tool, and read the run's traces and token metrics in CloudWatch. They compare actual cost with their estimate and run a cleanup that removes every resource."
-    type: lab
-    hours: 4
-    live_aws: true
-    est_cost_usd: 1.00
-    cost_note: "S10: Runtime $0.1276 per vCPU-hour and $0.0169 per GB-hour (about $0.16 for 1 vCPU and 2 GB for one hour), Gateway $0.005 per 1,000 invocations. The rest is capped model tokens and CloudWatch."
-    prerequisites: [cnit300.m01.cost-and-setup, cnit300.m03.bedrock-models, cnit300.m04.mcp-tools, cnit300.m06.evaluation-tracing]
-    outcomes: [CO7, CO2, CO4]
-    objectives:
-      - id: obj1
-        statement: "Deploy a Strands agent to AgentCore Runtime with pinned SDK and CLI versions, and invoke it."
-        bloom: apply
-        assessed_by: ["lab_tests.versions_pinned", "checkoff.live_invocation"]
-        evidence: ["market-2026-12#S1", "market-2026-12#S3"]
-      - id: obj2
-        statement: "Expose a Lambda function through AgentCore Gateway as an MCP tool and call it from the deployed agent."
-        bloom: apply
-        assessed_by: ["lab_tests.gateway_target_defined", "checkoff.agent_calls_gateway_tool"]
-        evidence: ["market-2026-12#S6"]
-      - id: obj3
-        statement: "Use CloudWatch traces and token metrics to explain the latency and cost of a deployed run."
-        bloom: analyze
-        assessed_by: ["report.run_cost_and_latency"]
-        evidence: ["market-2026-12#S8", "market-2026-12#S10"]
-      - id: obj4
-        statement: "Run a cleanup script that removes every resource the lab created, and verify that none remain."
-        bloom: apply
-        assessed_by: ["lab_tests.cleanup_removes_all_resources", "checkoff.empty_resource_listing"]
-        evidence: ["market-2026-12#S10"]
+        evidence: ["market-2026-12#S8", "market-2026-12#S10", "market-2026-12#S11"]
 
   - id: cnit300.m10.langgraph-comparison
     folder: cnit300-m10-langgraph-comparison
-    title: "Same Agent, Another Framework: LangGraph Comparison"
-    summary: "Students rebuild the module 4 agent in LangGraph against the same simulated model and run the module 6 evaluation set against both versions. They compare how each framework expresses the loop, state, and tools."
+    title: "Same Support Agent, Another Framework: LangGraph Comparison, Offline"
+    summary: "Business problem: Stout Store is hiring, and the job postings it competes with name LangGraph as often as Strands; a new engineer may inherit a LangGraph codebase. Students rebuild the support agent in LangGraph against the same simulated store and simulated model, run the ticket evaluation set against both versions, and compare how each framework expresses the loop, state, and tools."
     type: lab
     hours: 3
     live_aws: false
     est_cost_usd: 0.00
-    prerequisites: [cnit300.m04.mcp-tools, cnit300.m06.evaluation-tracing]
+    prerequisites: [cnit300.m02.agent-loop, cnit300.m04.evaluation-tracing]
+    starts_from: "checkpoint 04: the Strands support agent, the store's MCP server, and the ticket evaluation set"
     outcomes: [CO1]
     objectives:
       - id: obj1
-        statement: "Implement the module 4 agent in LangGraph so that it passes the same evaluation set as the Strands version."
+        statement: "Implement the Stout Store support agent in LangGraph so that it passes the same ticket evaluation set as the Strands version."
         bloom: apply
         assessed_by: ["lab_tests.langgraph_agent_passes_eval_set"]
         evidence: ["market-2026-12#S1", "market-2026-12#S5"]
@@ -369,101 +479,139 @@ modules:
         assessed_by: ["report.framework_comparison"]
         evidence: ["market-2026-12#S2", "market-2026-12#S5"]
 
-  - id: cnit300.m11.platform-watch
-    folder: cnit300-m11-platform-watch
-    title: "Reading: Tracking a Fast-Moving Platform"
-    summary: "A short reading on how to check a feature's status (GA or preview) in AWS release notes, which current previews are on the course watch list, and how the course maps to AIP-C01 Task 2.1 and to the entry-level AIF-C01 credential. No preview feature is used or graded."
+  - id: cnit300.m11.live-evaluations
+    folder: cnit300-m11-live-evaluations
+    title: "Can a Cheaper Model Handle the Tickets? AgentCore Evaluations, Live"
+    summary: "Business problem: before the sale, the store manager asks whether a smaller, cheaper model can handle routine order-status tickets without refunding the wrong amount. Students deploy the support agent and store stack from the checkpoint, run their ticket evaluation set through AgentCore Evaluations (built-in evaluators plus a custom Lambda evaluator that checks refund amounts) under a session cap, compare two model choices on task success, token cost, and latency, and delete the stacks with a verified stack deletion. Dataset evaluation and generation (preview) are not used."
+    type: lab
+    hours: 2
+    live_aws: true
+    est_cost_usd: 1.00
+    cost_note: "S10: Evaluations $0.50 per 1,000 tasks plus model tokens; Runtime and Gateway as in m07. Two models times a capped ticket set (about 30 runs each) under a session cap; Bedrock token prices are not in S10 and are assumed."
+    prerequisites: [cnit300.m04.evaluation-tracing, cnit300.m07.agentcore-deploy]
+    starts_from: "checkpoint 09: the deployed-agent CDK app with the ticket evaluation set"
+    outcomes: [CO4, CO7]
+    objectives:
+      - id: obj1
+        statement: "Run the Stout Store ticket evaluation set against the deployed support agent with AgentCore Evaluations, using built-in evaluators and a custom Lambda evaluator that checks the refund amount, under a session cap."
+        bloom: apply
+        assessed_by: ["lab_tests.custom_evaluator_checks_refund_amount", "lab_tests.session_cap_enforced", "checkoff.live_evaluation_run"]
+        evidence: ["market-2026-12#S8"]
+      - id: obj2
+        statement: "Compare a smaller and a larger model on the same tickets (task success, token cost, latency) and recommend one for routine store tickets, with the evidence."
+        bloom: evaluate
+        assessed_by: ["report.model_choice_recommendation"]
+        evidence: ["market-2026-12#S8", "market-2026-12#S10"]
+
+  - id: cnit300.m12.platform-watch
+    folder: cnit300-m12-platform-watch
+    title: "Reading: Tracking a Fast-Moving Platform, and the AIP-C01 Map"
+    summary: "A short reading on how to check a feature's status (GA or preview) in AWS release notes, which current previews are on the course watch list (dataset evaluation and generation, agent and workload identity, Policy identity matching, Strands Box, harness external-tool connections, Claude Managed Agents, IAM for agents), and which of them could change how Stout Store's agents are built next term. It maps the course to AIP-C01 (Task 2.1 and the relevant parts of Domains 3 and 5), names the exam's study gaps the course does not cover, such as AWS Agent Squad, and states plainly that AWS recommends work experience before the exam. No preview feature is used or graded."
     type: reading
     hours: 1
     live_aws: false
     est_cost_usd: 0.00
     prerequisites: []
+    starts_from: "none (reading)"
     outcomes: [CO7]
     objectives:
       - id: obj1
-        statement: "Determine from AWS release notes whether a feature is GA or in preview, and decide whether it may be used in graded or production work."
+        statement: "Determine from AWS release notes whether a feature is GA or in preview, and decide whether it may be used in graded work or in Stout Store's production agents."
         bloom: apply
         assessed_by: ["quiz.feature_status_check"]
         evidence: ["market-2026-12#S3"]
       - id: obj2
-        statement: "Explain how the course's skills relate to AIP-C01 Task 2.1 and to the AIF-C01 exam, and which credential fits an early-career candidate."
-        bloom: understand
+        statement: "Map the course's modules to AIP-C01 Task 2.1 skills and to Domains 3 and 5, and identify the exam topics the course leaves for self-study."
+        bloom: analyze
         assessed_by: ["quiz.certification_map"]
-        evidence: ["market-2026-12#S12"]
+        evidence: ["market-2026-12#S5", "market-2026-12#S12"]
 
-  - id: cnit300.m12.capstone
-    folder: cnit300-m12-capstone
-    title: "Capstone: A Deployed, Evaluated, Secured Agent"
-    summary: "Students design, build, and document an agent that uses MCP tools under bounded loop limits, ships with an evaluation set and traces, applies a threat model with least-privilege roles, and runs on AgentCore within a stated budget. They finish with a demo, a cost report, and verified cleanup. Retrieval, memory, or an approval workflow may be included where the format taught them."
+  - id: cnit300.m13.capstone
+    folder: cnit300-m13-capstone
+    title: "Capstone: Agents for a Business of Your Choice"
+    summary: "Transfer: the capstone leaves Stout Store. Each student picks a different business (for example, a bike repair shop or a campus ticket office), writes the tickets its customers would send, and builds its agents from a blank template, not from Stout Store code. The agents use MCP tools under bounded loop limits, ship with an evaluation set and traces, apply a threat model with layered controls, and run on AgentCore as code within a stated budget. Students finish with a demo, a cost report, a verified stack deletion, and a short memo on which Stout Store design decisions carried over and which had to change. Retrieval, multi-agent handoff, or an approval workflow may be included where the format taught them."
     type: project
     hours: 6
     live_aws: true
     est_cost_usd: 5.00
     cost_note: "Bounded by each student's budget alert. AgentCore Runtime, Gateway, and Evaluations ($0.50 per 1,000 tasks plus tokens) are priced in S10; most of the cost is model tokens, capped per run."
-    prerequisites: [cnit300.m06.evaluation-tracing, cnit300.m07.agent-security, cnit300.m09.agentcore-deploy]
+    prerequisites: [cnit300.m04.evaluation-tracing, cnit300.m07.agentcore-deploy, cnit300.m08.agent-security]
+    starts_from: "blank business template: project layout, simulated-model harness, and an empty CDK app (no Stout Store code)"
     outcomes: [CO1, CO2, CO3, CO4, CO5, CO6, CO7]
     objectives:
       - id: obj1
-        statement: "Design and build an agent that solves a stated task with MCP tools under an iteration cap, a token budget, and a timeout."
+        statement: "Design and build agents for a business of the student's choice (not Stout Store) that solve its customers' stated tasks with MCP tools under an iteration cap, a token budget, and a timeout."
         bloom: create
         assessed_by: ["rubric.capstone_design", "lab_tests.capstone_limits_enforced"]
         evidence: ["market-2026-12#S1", "market-2026-12#S6", "market-2026-12#S10"]
       - id: obj2
-        statement: "Evaluate the agent with its own evaluation set and traces, and report task success, cost, and latency."
+        statement: "Evaluate the agents with an evaluation set built from the business's own tickets and with traces, and report task success, cost, and latency."
         bloom: evaluate
         assessed_by: ["rubric.capstone_evaluation_report"]
         evidence: ["market-2026-12#S2", "market-2026-12#S8", "market-2026-12#S10"]
       - id: obj3
-        statement: "Apply a written threat model to the agent and show that its injection test cases are blocked."
-        bloom: apply
+        statement: "Design a threat model for the business's agents and show that layered controls block its injection test cases."
+        bloom: create
         assessed_by: ["rubric.capstone_threat_model", "lab_tests.capstone_injection_cases_blocked"]
         evidence: ["market-2026-12#S9"]
       - id: obj4
-        statement: "Deploy the agent to AgentCore, demonstrate it, and verify full cleanup within the stated budget."
+        statement: "Deploy the agents to AgentCore as code, demonstrate them, and verify through stack deletion that every resource is removed within the stated budget."
         bloom: apply
-        assessed_by: ["rubric.capstone_demo", "checkoff.capstone_cleanup_verified"]
+        assessed_by: ["rubric.capstone_demo", "lab_tests.capstone_cleanup_verifies_stack_deletion", "checkoff.capstone_cleanup_verified"]
         evidence: ["market-2026-12#S1", "market-2026-12#S3", "market-2026-12#S10"]
+      - id: obj5
+        statement: "Explain which Stout Store design decisions carried over to the new business and which had to change, and why."
+        bloom: analyze
+        assessed_by: ["report.transfer_memo"]
+        evidence: ["market-2026-12#S2"]
 
 formats:
-  # 42 of 45 contact hours; the remaining 3 hold capstone presentations and buffer.
-  # Week 1: m01 (Budgets alert, cost and cleanup rules), then m02 begins.
-  # Covers CO1-CO7. Live cost about $8.00 per student.
+  # 43 of 45 contact hours; the remaining 2 hold capstone presentations and buffer.
+  # 1+3+4+4+3+4+4+4+4+3+2+1+6 = 43. Week 1: m01 (Budgets alert, store stack deployed and
+  # deleted, course rules), then m02 begins. Covers CO1-CO7. Live cost about $9.05 per
+  # student (m01 0.05, m06 0.75, m07 1.00, m08 0.75, m09 0.50, m11 1.00, capstone cap 5.00).
   semester:
     weeks: 15
     modules:
       - cnit300.m01.cost-and-setup
       - cnit300.m02.agent-loop
-      - cnit300.m03.bedrock-models
-      - cnit300.m04.mcp-tools
-      - cnit300.m05.retrieval-memory
-      - cnit300.m06.evaluation-tracing
-      - cnit300.m07.agent-security
-      - cnit300.m08.workflows-approval
-      - cnit300.m09.agentcore-deploy
+      - cnit300.m03.mcp-tools
+      - cnit300.m04.evaluation-tracing
+      - cnit300.m05.multi-agent
+      - cnit300.m06.retrieval-memory
+      - cnit300.m07.agentcore-deploy
+      - cnit300.m08.agent-security
+      - cnit300.m09.workflows-approval
       - cnit300.m10.langgraph-comparison
-      - cnit300.m11.platform-watch
-      - cnit300.m12.capstone
-  # 30 of 30 contact hours (no buffer). Week 1: m01. Omits retrieval (m05), workflows (m08),
-  # the LangGraph comparison (m10), and the reading (m11), so it teaches CO1, CO2, CO4, CO5,
-  # CO7 and does not teach CO3 or CO6. CO5's human-approval control (taught in m08) is also
-  # left out. Live cost about $6.75 per student.
+      - cnit300.m11.live-evaluations
+      - cnit300.m12.platform-watch
+      - cnit300.m13.capstone
+  # 30 of 30 contact hours (no buffer): 1+3+4+4+3+4+4+1+6. Week 1: m01. Omits retrieval
+  # (m06), workflows (m09), the LangGraph comparison (m10), and live evaluations (m11). It
+  # does not teach CO3 (retrieval); CO6 is taught through multi-agent patterns only (no Step
+  # Functions workflow), and CO5's human-review control (m09) is left out. m07 starts from
+  # checkpoint 06, so students deploy the retrieval tool as shipped without having built it.
+  # Live cost about $6.80 per student (m01 0.05, m07 1.00, m08 0.75, capstone cap 5.00).
   ten-week:
     weeks: 10
     modules:
       - cnit300.m01.cost-and-setup
       - cnit300.m02.agent-loop
-      - cnit300.m03.bedrock-models
-      - cnit300.m04.mcp-tools
-      - cnit300.m06.evaluation-tracing
-      - cnit300.m07.agent-security
-      - cnit300.m09.agentcore-deploy
-      - cnit300.m12.capstone
-  # 12 hours, fully offline: no AWS account and no cost, so no Budgets step is needed.
-  # Teaches the agent loop, MCP tools, and evaluation (CO1, CO2, CO4) only; it does not
-  # deploy to AWS and makes no claim about Bedrock or AgentCore skills.
+      - cnit300.m03.mcp-tools
+      - cnit300.m04.evaluation-tracing
+      - cnit300.m05.multi-agent
+      - cnit300.m07.agentcore-deploy
+      - cnit300.m08.agent-security
+      - cnit300.m12.platform-watch
+      - cnit300.m13.capstone
+  # 11 of 12 hours (the last hour introduces Stout Store and wraps up), fully offline: the
+  # simulated store and model, no AWS account and no cost, so no Budgets step is needed.
+  # Teaches the support agent loop, the store's MCP tools, and ticket evaluation (CO1, CO2,
+  # CO4) only; it does not deploy to AWS and makes no claim about Bedrock or AgentCore
+  # skills.
   workshop:
     hours: 12
     modules:
       - cnit300.m02.agent-loop
-      - cnit300.m04.mcp-tools
-      - cnit300.m06.evaluation-tracing
+      - cnit300.m03.mcp-tools
+      - cnit300.m04.evaluation-tracing

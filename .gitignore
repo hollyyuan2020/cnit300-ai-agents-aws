@@ -14,3 +14,7 @@ cdk.out/
 .terraform/
 *.tfstate*
 .aws-sam/
+
+# Instructor source material (other courses' labs, answer keys): read locally, never pushed
+sources/*
+!sources/.gitkeep
