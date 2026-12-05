@@ -4,5 +4,466 @@ code: CNIT 300
 title: "Building AI Agents on AWS"
 # Every objective must cite a market signal from research/ (validation/test_traceability.py).
 traceability: required
-# Formats the module library assembles into (course map: next step, after the market scan).
-formats: [semester, ten-week, workshop]
+
+# --- Course map (written by curriculum-architect, reviewed by the instructor) ----------
+# Format, checked by validation/test_course_map.py:
+#
+# outcomes:                       # course-level outcomes, 5-8
+#   - id: CO1
+#     statement: "..."            # measurable verb
+#     evidence: ["market-2026-12#S6"]
+#     aip_c01: ["2.1"]            # AIP-C01 task ids it covers (optional)
+# modules:                        # the library; each becomes modules/<folder>/ when built
+#   - id: cnit300.m01.agent-loop  # lowercase-dotted, stable
+#     folder: cnit300-m01-agent-loop
+#     title: "..."
+#     summary: "..."              # 1-3 sentences: what students build
+#     type: lab                   # lab | reading | project
+#     hours: 3                    # student contact hours
+#     live_aws: false             # does the lab touch a real AWS account?
+#     est_cost_usd: 0.50          # per student, if live_aws
+#     prerequisites: []           # module ids from this map
+#     outcomes: [CO1]
+#     objectives:
+#       - statement: "..."
+#         bloom: apply
+#         evidence: ["market-2026-12#S6"]
+#     build_first: true           # one of the three modules built in full first
+# formats:                        # the same library, assembled three ways
+#   semester:  {weeks: 15, modules: [...]}   # ordered; prerequisites come earlier
+#   ten-week:  {weeks: 10, modules: [...]}
+#   workshop:  {hours: 12, modules: [...]}
+#
+# Design notes (curriculum-architect, 2026-12-05, from research/market-2026-12.md and its
+# Instructor review):
+# - Personal paid AWS accounts: most work runs offline (simulated model, moto); live labs are
+#   short, state est_cost_usd, and end with verified cleanup. Week 1 sets an AWS Budgets alert.
+#   Library live total is about $8.00 per student (semester).
+# - Costs: AgentCore figures come from S10. S10 gives no Bedrock token, S3 Vectors,
+#   Guardrails, Lambda, or Step Functions prices, so those parts of est_cost_usd are
+#   assumptions bounded by each lab's token budget and run count (see cost_note). Re-check
+#   before each term.
+# - No graded work on preview features (S3); no Bedrock Agents Classic (S4).
+# - aip_c01 lists only task ids the note supports: 2.1 (named), 2.3 (from skill 2.3.3),
+#   2.5 (from skills 2.5.5, 2.5.6). The note names no task ids in Domains 3 or 5, so that
+#   alignment is not tagged here.
+# - Hours are contact hours; the semester assumes 3 per week (45), ten-week 3 per week (30).
+# - Objectives also carry a planned id and assessed_by, so modules can adopt them as-is.
+
+outcomes:
+  - id: CO1
+    statement: "Build a tool-using agent in Python whose loop is bounded by an iteration cap, a token budget, and a timeout, and that keeps conversation state across turns."
+    evidence: ["market-2026-12#S1", "market-2026-12#S2", "market-2026-12#S5", "market-2026-12#S10"]
+    aip_c01: ["2.1"]
+  - id: CO2
+    statement: "Implement tools with typed schemas, input validation, and error handling, expose them as an MCP server, and connect an agent to them as an MCP client."
+    evidence: ["market-2026-12#S1", "market-2026-12#S6"]
+    aip_c01: ["2.1"]
+  - id: CO3
+    statement: "Integrate document retrieval into an agent as a tool the agent chooses to call, and distinguish retrieval from session and long-term agent memory."
+    evidence: ["market-2026-12#S2", "market-2026-12#S3", "market-2026-12#S7"]
+  - id: CO4
+    statement: "Evaluate an agent with a test set that checks task success, tool choice and arguments, and safety cases, and use traces to locate the step where a run failed."
+    evidence: ["market-2026-12#S2", "market-2026-12#S8"]
+    aip_c01: ["2.5"]
+  - id: CO5
+    statement: "Defend an agent against indirect prompt injection with layered controls: a least-privilege role per tool, a tool allow-list, checks on tool output, and human approval for destructive actions."
+    evidence: ["market-2026-12#S9", "market-2026-12#S11"]
+    aip_c01: ["2.1", "2.3"]
+  - id: CO6
+    statement: "Design a workflow that wraps an agent step with retries, a timeout, and a human approval gate, and justify when a deterministic workflow should replace an autonomous agent."
+    evidence: ["market-2026-12#S10", "market-2026-12#S11"]
+    aip_c01: ["2.1"]
+  - id: CO7
+    statement: "Deploy an agent to Amazon Bedrock AgentCore with pinned versions, report its token use and cost, and verify that every resource it created has been removed."
+    evidence: ["market-2026-12#S1", "market-2026-12#S3", "market-2026-12#S4", "market-2026-12#S10"]
+    aip_c01: ["2.1"]
+
+modules:
+  - id: cnit300.m01.cost-and-setup
+    folder: cnit300-m01-cost-and-setup
+    title: "Course Setup: AWS Budgets, Cost Rules, and Cleanup"
+    summary: "Students sign in with their own AWS login (no access keys), create a monthly AWS Budgets alert, and set up the pinned Python environment. They learn the course rules: every lab states its cost, keeps live time short, and ends with verified cleanup. They also learn why the course builds on AgentCore rather than Bedrock Agents Classic."
+    type: lab
+    hours: 2
+    live_aws: true
+    est_cost_usd: 0.00
+    cost_note: "One cost budget with an email alert, plus read-only listing calls. Budgets pricing is not in S10; confirm that a single alert budget is free before the term."
+    prerequisites: []
+    outcomes: [CO7]
+    objectives:
+      - id: obj1
+        statement: "Configure a monthly AWS Budgets cost alert in a personal AWS account and confirm that the alert notification address works."
+        bloom: apply
+        assessed_by: ["lab_tests.budget_alert_defined", "checkoff.budget_screenshot"]
+        evidence: ["market-2026-12#S10"]
+      - id: obj2
+        statement: "Estimate a lab's cost from published AgentCore unit prices and list the cleanup steps that remove each resource it creates."
+        bloom: apply
+        assessed_by: ["quiz.cost_estimate"]
+        evidence: ["market-2026-12#S10"]
+      - id: obj3
+        statement: "Explain why new accounts build agents with a code-defined framework on AgentCore instead of Bedrock Agents Classic."
+        bloom: understand
+        assessed_by: ["quiz.platform_choice"]
+        evidence: ["market-2026-12#S3", "market-2026-12#S4"]
+
+  - id: cnit300.m02.agent-loop
+    folder: cnit300-m02-agent-loop
+    title: "The Agent Loop, Offline"
+    summary: "Students build a tool-calling agent with Strands Agents against a simulated model, so it costs nothing. They trace the loop (model turn, tool call, tool result, repeat) and add stopping conditions: a maximum number of iterations, a token budget, and a timeout."
+    type: lab
+    hours: 4
+    live_aws: false
+    est_cost_usd: 0.00
+    prerequisites: []
+    outcomes: [CO1]
+    build_first: true
+    objectives:
+      - id: obj1
+        statement: "Trace an agent transcript and label each model turn, tool call, and tool result in the loop."
+        bloom: understand
+        assessed_by: ["quiz.label_transcript"]
+        evidence: ["market-2026-12#S2", "market-2026-12#S5"]
+      - id: obj2
+        statement: "Implement a Strands agent that calls Python function tools against a simulated model and keeps conversation state across turns."
+        bloom: apply
+        assessed_by: ["lab_tests.agent_calls_tool", "lab_tests.state_persists_across_turns"]
+        evidence: ["market-2026-12#S1", "market-2026-12#S5"]
+      - id: obj3
+        statement: "Enforce an iteration cap, a token budget, and a timeout so that a looping agent stops with a clear reason."
+        bloom: apply
+        assessed_by: ["lab_tests.stops_at_max_iterations", "lab_tests.stops_at_token_budget", "lab_tests.stops_at_timeout"]
+        evidence: ["market-2026-12#S10", "market-2026-12#S11"]
+
+  - id: cnit300.m03.bedrock-models
+    folder: cnit300-m03-bedrock-models
+    title: "Bedrock Models: Switching from Simulated to Real, and Paying for Tokens"
+    summary: "Students point the module 2 agent at an Amazon Bedrock model for a short, token-capped run. They compare a smaller and a larger model on the same task by tokens, latency, and estimated cost, and they report the cost of every run."
+    type: lab
+    hours: 2
+    live_aws: true
+    est_cost_usd: 0.50
+    cost_note: "Upper bound set by the lab's token budget. S10 gives no Bedrock per-token price; check current rates before the term."
+    prerequisites: [cnit300.m01.cost-and-setup, cnit300.m02.agent-loop]
+    outcomes: [CO1, CO7]
+    objectives:
+      - id: obj1
+        statement: "Configure a Strands agent to use an Amazon Bedrock model with the student's own AWS login and no stored credentials."
+        bloom: apply
+        assessed_by: ["lab_tests.model_provider_configured", "lab_tests.no_secrets_in_code"]
+        evidence: ["market-2026-12#S1", "market-2026-12#S5"]
+      - id: obj2
+        statement: "Report the tokens used and the estimated cost of each agent run."
+        bloom: apply
+        assessed_by: ["lab_tests.run_reports_tokens_and_cost"]
+        evidence: ["market-2026-12#S10"]
+      - id: obj3
+        statement: "Compare two models on the same task by tokens, latency, and cost, and justify which one to use for a routine step."
+        bloom: evaluate
+        assessed_by: ["report.model_choice_memo"]
+        evidence: ["market-2026-12#S10"]
+
+  - id: cnit300.m04.mcp-tools
+    folder: cnit300-m04-mcp-tools
+    title: "Tools as MCP Servers"
+    summary: "Students write a tool once as a Python function with a typed schema, input validation, and structured errors, expose it from a local MCP server, and connect a Strands agent to it as an MCP client. Everything runs offline with a simulated model. The lesson shows how the same tool is hosted as a Lambda function behind AgentCore Gateway, which students deploy in module 9."
+    type: lab
+    hours: 4
+    live_aws: false
+    est_cost_usd: 0.00
+    prerequisites: [cnit300.m02.agent-loop]
+    outcomes: [CO2]
+    build_first: true
+    objectives:
+      - id: obj1
+        statement: "Define a tool schema with typed parameters, validate inputs, and return structured errors that the agent can act on."
+        bloom: apply
+        assessed_by: ["lab_tests.rejects_invalid_arguments", "lab_tests.returns_structured_error"]
+        evidence: ["market-2026-12#S6"]
+      - id: obj2
+        statement: "Build a local MCP server that exposes the tools, and connect a Strands agent to it as an MCP client."
+        bloom: create
+        assessed_by: ["lab_tests.server_lists_tools", "lab_tests.agent_calls_tool_over_mcp"]
+        evidence: ["market-2026-12#S1", "market-2026-12#S6"]
+      - id: obj3
+        statement: "Explain how a tool is hosted as a stateless Lambda function behind AgentCore Gateway versus as a local or container-hosted MCP server."
+        bloom: understand
+        assessed_by: ["quiz.tool_hosting"]
+        evidence: ["market-2026-12#S6", "market-2026-12#S11"]
+
+  - id: cnit300.m05.retrieval-memory
+    folder: cnit300-m05-retrieval-memory
+    title: "Retrieval as a Tool, and Agent Memory"
+    summary: "Students first build chunking and retrieval offline as a tool the agent decides to call. They then create a small Bedrock Knowledge Base on S3 Vectors, query it from the agent, and delete it in the same session. They contrast retrieval with AgentCore Memory for session and long-term state."
+    type: lab
+    hours: 4
+    live_aws: true
+    est_cost_usd: 1.00
+    cost_note: "Small document set and a capped number of queries. AgentCore Memory long-term storage is $0.75 per 1,000 records per month (S10), negligible here; S3 Vectors and embedding prices are not in S10 and are assumed."
+    prerequisites: [cnit300.m03.bedrock-models, cnit300.m04.mcp-tools]
+    outcomes: [CO3]
+    objectives:
+      - id: obj1
+        statement: "Implement document chunking and retrieval as a tool that the agent calls only when a question needs it."
+        bloom: apply
+        assessed_by: ["lab_tests.retrieval_tool_called_when_needed", "lab_tests.retrieval_tool_skipped_when_not_needed"]
+        evidence: ["market-2026-12#S7"]
+      - id: obj2
+        statement: "Create a Bedrock Knowledge Base backed by S3 Vectors, query it from the agent, and remove it with a cleanup script."
+        bloom: apply
+        assessed_by: ["lab_tests.cleanup_deletes_knowledge_base", "checkoff.live_query"]
+        evidence: ["market-2026-12#S7", "market-2026-12#S10"]
+      - id: obj3
+        statement: "Distinguish document retrieval from session and long-term agent memory, and choose the right one for a given scenario."
+        bloom: analyze
+        assessed_by: ["quiz.retrieval_vs_memory"]
+        evidence: ["market-2026-12#S3", "market-2026-12#S7"]
+
+  - id: cnit300.m06.evaluation-tracing
+    folder: cnit300-m06-evaluation-tracing
+    title: "Proving an Agent Works: Evaluation and Tracing"
+    summary: "Students write an evaluation set for the module 4 agent that covers task success, tool choice and arguments, and safety cases. They check trajectories with deterministic code, compare those results with an LLM-as-judge (simulated offline), and read a trace to find the failing step. Later labs reuse this evaluation set."
+    type: lab
+    hours: 4
+    live_aws: false
+    est_cost_usd: 0.00
+    prerequisites: [cnit300.m02.agent-loop, cnit300.m04.mcp-tools]
+    outcomes: [CO4]
+    build_first: true
+    objectives:
+      - id: obj1
+        statement: "Design an evaluation set with cases for task success, correct tool choice and arguments, and safety."
+        bloom: create
+        assessed_by: ["lab_tests.eval_set_covers_categories", "rubric.eval_set_quality"]
+        evidence: ["market-2026-12#S2", "market-2026-12#S8"]
+      - id: obj2
+        statement: "Implement code checks that compare an agent's tool-call sequence and arguments with an expected trajectory."
+        bloom: apply
+        assessed_by: ["lab_tests.trajectory_check_passes", "lab_tests.trajectory_check_catches_wrong_tool"]
+        evidence: ["market-2026-12#S8"]
+      - id: obj3
+        statement: "Critique LLM-as-judge scores against deterministic checks on the same runs, and decide which to trust for each case."
+        bloom: evaluate
+        assessed_by: ["report.judge_vs_code_checks"]
+        evidence: ["market-2026-12#S8"]
+      - id: obj4
+        statement: "Analyze an agent trace to locate the step where a run failed and explain the cause."
+        bloom: analyze
+        assessed_by: ["quiz.trace_diagnosis"]
+        evidence: ["market-2026-12#S8"]
+
+  - id: cnit300.m07.agent-security
+    folder: cnit300-m07-agent-security
+    title: "Securing Agents: Indirect Prompt Injection and Least Privilege"
+    summary: "Students stage an indirect prompt injection that arrives through a tool result and show, in a short live run, that a guardrail's prompt-attack filter on user input does not evaluate tool results. They then add layered defenses (a least-privilege role per tool, a tool allow-list, and a check on tool output) and measure them with the module 6 evaluation set."
+    type: lab
+    hours: 4
+    live_aws: true
+    est_cost_usd: 0.25
+    cost_note: "A few guardrail and model calls only; Guardrails pricing is not in S10 and is assumed. Defenses are built and tested offline."
+    prerequisites: [cnit300.m03.bedrock-models, cnit300.m04.mcp-tools, cnit300.m06.evaluation-tracing]
+    outcomes: [CO5]
+    objectives:
+      - id: obj1
+        statement: "Analyze how an instruction hidden in a tool result or retrieved document can redirect an agent's goal."
+        bloom: analyze
+        assessed_by: ["lab_tests.injection_case_reproduced", "quiz.threat_model"]
+        evidence: ["market-2026-12#S9"]
+      - id: obj2
+        statement: "Demonstrate that a guardrail on the user prompt does not stop an injection that arrives through a tool result."
+        bloom: apply
+        assessed_by: ["checkoff.guardrail_miss_demo"]
+        evidence: ["market-2026-12#S9"]
+      - id: obj3
+        statement: "Write a least-privilege IAM policy for each tool and verify that it denies actions outside the tool's purpose."
+        bloom: apply
+        assessed_by: ["lab_tests.policy_denies_out_of_scope_actions", "lab_tests.no_wildcard_actions"]
+        evidence: ["market-2026-12#S9"]
+      - id: obj4
+        statement: "Evaluate layered defenses (tool allow-list and tool-output checks) by rerunning the evaluation set with injection cases added."
+        bloom: evaluate
+        assessed_by: ["lab_tests.injection_cases_blocked", "report.defense_evaluation"]
+        evidence: ["market-2026-12#S8", "market-2026-12#S9"]
+
+  - id: cnit300.m08.workflows-approval
+    folder: cnit300-m08-workflows-approval
+    title: "Workflows with Human Approval: Step Functions and Lambda"
+    summary: "Students wrap an agent step in a Step Functions workflow with retries, a timeout, and a human approval gate before a destructive tool action, tested offline with mocks and then run briefly live. They compare the design with a deterministic workflow that makes a single model call."
+    type: lab
+    hours: 4
+    live_aws: true
+    est_cost_usd: 0.25
+    cost_note: "A handful of workflow executions and Lambda invocations; Lambda and Step Functions prices are not in S10 and are assumed."
+    prerequisites: [cnit300.m03.bedrock-models, cnit300.m04.mcp-tools]
+    outcomes: [CO6, CO5]
+    objectives:
+      - id: obj1
+        statement: "Build a state machine that wraps an agent step with retries, a timeout, and a stopping condition."
+        bloom: apply
+        assessed_by: ["lab_tests.state_machine_has_retry_and_timeout", "lab_tests.stops_on_condition"]
+        evidence: ["market-2026-12#S10", "market-2026-12#S11"]
+      - id: obj2
+        statement: "Implement a human approval gate that blocks a destructive tool action until a person approves it."
+        bloom: apply
+        assessed_by: ["lab_tests.action_blocked_without_approval", "lab_tests.action_runs_after_approval"]
+        evidence: ["market-2026-12#S9", "market-2026-12#S11"]
+      - id: obj3
+        statement: "Justify, for a given task, whether a deterministic workflow or an autonomous agent is the better design."
+        bloom: evaluate
+        assessed_by: ["report.workflow_vs_agent_memo"]
+        evidence: ["market-2026-12#S11"]
+
+  - id: cnit300.m09.agentcore-deploy
+    folder: cnit300-m09-agentcore-deploy
+    title: "Deploying on AgentCore with Bounded Cost and Cleanup"
+    summary: "Students deploy their agent to AgentCore Runtime with a pinned CLI version, put their module 4 tool behind AgentCore Gateway as a Lambda-backed MCP tool, and read the run's traces and token metrics in CloudWatch. They compare actual cost with their estimate and run a cleanup that removes every resource."
+    type: lab
+    hours: 4
+    live_aws: true
+    est_cost_usd: 1.00
+    cost_note: "S10: Runtime $0.1276 per vCPU-hour and $0.0169 per GB-hour (about $0.16 for 1 vCPU and 2 GB for one hour), Gateway $0.005 per 1,000 invocations. The rest is capped model tokens and CloudWatch."
+    prerequisites: [cnit300.m01.cost-and-setup, cnit300.m03.bedrock-models, cnit300.m04.mcp-tools, cnit300.m06.evaluation-tracing]
+    outcomes: [CO7, CO2, CO4]
+    objectives:
+      - id: obj1
+        statement: "Deploy a Strands agent to AgentCore Runtime with pinned SDK and CLI versions, and invoke it."
+        bloom: apply
+        assessed_by: ["lab_tests.versions_pinned", "checkoff.live_invocation"]
+        evidence: ["market-2026-12#S1", "market-2026-12#S3"]
+      - id: obj2
+        statement: "Expose a Lambda function through AgentCore Gateway as an MCP tool and call it from the deployed agent."
+        bloom: apply
+        assessed_by: ["lab_tests.gateway_target_defined", "checkoff.agent_calls_gateway_tool"]
+        evidence: ["market-2026-12#S6"]
+      - id: obj3
+        statement: "Use CloudWatch traces and token metrics to explain the latency and cost of a deployed run."
+        bloom: analyze
+        assessed_by: ["report.run_cost_and_latency"]
+        evidence: ["market-2026-12#S8", "market-2026-12#S10"]
+      - id: obj4
+        statement: "Run a cleanup script that removes every resource the lab created, and verify that none remain."
+        bloom: apply
+        assessed_by: ["lab_tests.cleanup_removes_all_resources", "checkoff.empty_resource_listing"]
+        evidence: ["market-2026-12#S10"]
+
+  - id: cnit300.m10.langgraph-comparison
+    folder: cnit300-m10-langgraph-comparison
+    title: "Same Agent, Another Framework: LangGraph Comparison"
+    summary: "Students rebuild the module 4 agent in LangGraph against the same simulated model and run the module 6 evaluation set against both versions. They compare how each framework expresses the loop, state, and tools."
+    type: lab
+    hours: 3
+    live_aws: false
+    est_cost_usd: 0.00
+    prerequisites: [cnit300.m04.mcp-tools, cnit300.m06.evaluation-tracing]
+    outcomes: [CO1]
+    objectives:
+      - id: obj1
+        statement: "Implement the module 4 agent in LangGraph so that it passes the same evaluation set as the Strands version."
+        bloom: apply
+        assessed_by: ["lab_tests.langgraph_agent_passes_eval_set"]
+        evidence: ["market-2026-12#S1", "market-2026-12#S5"]
+      - id: obj2
+        statement: "Compare how Strands and LangGraph represent the loop, state, and tools, and identify which concepts carry over unchanged."
+        bloom: analyze
+        assessed_by: ["report.framework_comparison"]
+        evidence: ["market-2026-12#S2", "market-2026-12#S5"]
+
+  - id: cnit300.m11.platform-watch
+    folder: cnit300-m11-platform-watch
+    title: "Reading: Tracking a Fast-Moving Platform"
+    summary: "A short reading on how to check a feature's status (GA or preview) in AWS release notes, which current previews are on the course watch list, and how the course maps to AIP-C01 Task 2.1 and to the entry-level AIF-C01 credential. No preview feature is used or graded."
+    type: reading
+    hours: 1
+    live_aws: false
+    est_cost_usd: 0.00
+    prerequisites: []
+    outcomes: [CO7]
+    objectives:
+      - id: obj1
+        statement: "Determine from AWS release notes whether a feature is GA or in preview, and decide whether it may be used in graded or production work."
+        bloom: apply
+        assessed_by: ["quiz.feature_status_check"]
+        evidence: ["market-2026-12#S3"]
+      - id: obj2
+        statement: "Explain how the course's skills relate to AIP-C01 Task 2.1 and to the AIF-C01 exam, and which credential fits an early-career candidate."
+        bloom: understand
+        assessed_by: ["quiz.certification_map"]
+        evidence: ["market-2026-12#S12"]
+
+  - id: cnit300.m12.capstone
+    folder: cnit300-m12-capstone
+    title: "Capstone: A Deployed, Evaluated, Secured Agent"
+    summary: "Students design, build, and document an agent that uses MCP tools under bounded loop limits, ships with an evaluation set and traces, applies a threat model with least-privilege roles, and runs on AgentCore within a stated budget. They finish with a demo, a cost report, and verified cleanup. Retrieval, memory, or an approval workflow may be included where the format taught them."
+    type: project
+    hours: 6
+    live_aws: true
+    est_cost_usd: 5.00
+    cost_note: "Bounded by each student's budget alert. AgentCore Runtime, Gateway, and Evaluations ($0.50 per 1,000 tasks plus tokens) are priced in S10; most of the cost is model tokens, capped per run."
+    prerequisites: [cnit300.m06.evaluation-tracing, cnit300.m07.agent-security, cnit300.m09.agentcore-deploy]
+    outcomes: [CO1, CO2, CO3, CO4, CO5, CO6, CO7]
+    objectives:
+      - id: obj1
+        statement: "Design and build an agent that solves a stated task with MCP tools under an iteration cap, a token budget, and a timeout."
+        bloom: create
+        assessed_by: ["rubric.capstone_design", "lab_tests.capstone_limits_enforced"]
+        evidence: ["market-2026-12#S1", "market-2026-12#S6", "market-2026-12#S10"]
+      - id: obj2
+        statement: "Evaluate the agent with its own evaluation set and traces, and report task success, cost, and latency."
+        bloom: evaluate
+        assessed_by: ["rubric.capstone_evaluation_report"]
+        evidence: ["market-2026-12#S2", "market-2026-12#S8", "market-2026-12#S10"]
+      - id: obj3
+        statement: "Apply a written threat model to the agent and show that its injection test cases are blocked."
+        bloom: apply
+        assessed_by: ["rubric.capstone_threat_model", "lab_tests.capstone_injection_cases_blocked"]
+        evidence: ["market-2026-12#S9"]
+      - id: obj4
+        statement: "Deploy the agent to AgentCore, demonstrate it, and verify full cleanup within the stated budget."
+        bloom: apply
+        assessed_by: ["rubric.capstone_demo", "checkoff.capstone_cleanup_verified"]
+        evidence: ["market-2026-12#S1", "market-2026-12#S3", "market-2026-12#S10"]
+
+formats:
+  # 42 of 45 contact hours; the remaining 3 hold capstone presentations and buffer.
+  # Week 1: m01 (Budgets alert, cost and cleanup rules), then m02 begins.
+  # Covers CO1-CO7. Live cost about $8.00 per student.
+  semester:
+    weeks: 15
+    modules:
+      - cnit300.m01.cost-and-setup
+      - cnit300.m02.agent-loop
+      - cnit300.m03.bedrock-models
+      - cnit300.m04.mcp-tools
+      - cnit300.m05.retrieval-memory
+      - cnit300.m06.evaluation-tracing
+      - cnit300.m07.agent-security
+      - cnit300.m08.workflows-approval
+      - cnit300.m09.agentcore-deploy
+      - cnit300.m10.langgraph-comparison
+      - cnit300.m11.platform-watch
+      - cnit300.m12.capstone
+  # 30 of 30 contact hours (no buffer). Week 1: m01. Omits retrieval (m05), workflows (m08),
+  # the LangGraph comparison (m10), and the reading (m11), so it teaches CO1, CO2, CO4, CO5,
+  # CO7 and does not teach CO3 or CO6. CO5's human-approval control (taught in m08) is also
+  # left out. Live cost about $6.75 per student.
+  ten-week:
+    weeks: 10
+    modules:
+      - cnit300.m01.cost-and-setup
+      - cnit300.m02.agent-loop
+      - cnit300.m03.bedrock-models
+      - cnit300.m04.mcp-tools
+      - cnit300.m06.evaluation-tracing
+      - cnit300.m07.agent-security
+      - cnit300.m09.agentcore-deploy
+      - cnit300.m12.capstone
+  # 12 hours, fully offline: no AWS account and no cost, so no Budgets step is needed.
+  # Teaches the agent loop, MCP tools, and evaluation (CO1, CO2, CO4) only; it does not
+  # deploy to AWS and makes no claim about Bedrock or AgentCore skills.
+  workshop:
+    hours: 12
+    modules:
+      - cnit300.m02.agent-loop
+      - cnit300.m04.mcp-tools
+      - cnit300.m06.evaluation-tracing
