@@ -1,0 +1,69 @@
+id: cnit300.m02.agent-loop
+title: The Support Agent Loop and Its Stopping Conditions, Offline
+course: CNIT300
+version: 0.1.0
+type: lab
+status: draft
+duration_min: 180
+authors:
+- Holly Yuan
+last_updated: '2026-12-05'
+prerequisites: []
+summary: 'Business problem: Stout Store''s support inbox fills with ''Where is my order?'' and ''Is the
+  Stout Cap back in stock?'', and a runaway agent must not burn the store''s token budget during a Black
+  Friday rush. Students build a Strands support agent that answers these questions with function tools
+  over the simulated Stout Store API and a simulated model, so it costs nothing, and move quickly from
+  the basic loop to control. They implement stopping conditions as Strands hooks: an iteration cap, a
+  token budget, a wall-clock timeout, and a circuit breaker that opens after repeated tool failures. Each
+  stop ends the run with a distinct, logged reason.'
+starts_from: 'checkpoint 00: the simulated Stout Store API with seed data and a simulated model'
+live_aws: false
+est_cost_usd: 0.0
+outcomes:
+- CO1
+objectives:
+- id: obj1
+  statement: Implement a Strands support agent that answers Stout Store order-status and stock questions
+    by calling Python function tools on the simulated store API, against a simulated model, and keeps
+    conversation state across turns.
+  bloom: apply
+  assessed_by:
+  - lab_tests.agent_calls_tool
+  - lab_tests.state_persists_across_turns
+  evidence:
+  - market-2026-12#S1
+  - market-2026-12#S5
+- id: obj2
+  statement: Build stopping conditions as Strands hooks (an iteration cap, a token budget, a timeout,
+    and a circuit breaker that opens after repeated store API failures) that each end the run with a distinct,
+    logged reason.
+  bloom: create
+  assessed_by:
+  - lab_tests.stops_at_max_iterations
+  - lab_tests.stops_at_token_budget
+  - lab_tests.stops_at_timeout
+  - lab_tests.circuit_breaker_opens_after_failures
+  evidence:
+  - market-2026-12#S5
+  - market-2026-12#S10
+  - market-2026-12#S11
+- id: obj3
+  statement: Analyze the transcript of a runaway or failing support conversation (for example, an agent
+    that keeps polling check_inventory) to identify which stopping condition should have ended it, and
+    at which step.
+  bloom: analyze
+  assessed_by:
+  - quiz.runaway_transcript
+  evidence:
+  - market-2026-12#S8
+  - market-2026-12#S10
+content: content.md
+rubric: rubrics/lab.yaml
+software:
+- Python 3.12
+- strands-agents 1.69.0
+- mcp 2.3.0
+changelog: 0.1.0 initial build from the approved course map (course.yaml 1.0.0).
+provenance:
+  generated_by: CNIT 300 agents (lab-engineer, content-developer, sme-reviewer)
+  reviewed_by: pending

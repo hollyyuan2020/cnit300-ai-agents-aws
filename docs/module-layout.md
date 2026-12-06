@@ -27,6 +27,8 @@ Rules:
   `tests/test_lab.py`.
 - Code shown in `content.md` is copied from `labs/solution` (tests check this), so the handout
   and the code never drift.
-- Tests import lab code by adding `labs/` and `labs/solution` to `sys.path`; run them with
+- `labs/starter` and `labs/solution` are packages (same file names, relative imports). Tests
+  put `labs/` on `sys.path` and import `solution.<file>` and `starter.<file>`; students run
+  `python -m solution.<file>` (or `starter.<file>`) from `labs/`. Run tests with
   `python -m pytest tests -q` from the module folder.
 - Pin versions in `requirements.txt` at the repo root (Strands Agents, MCP).
