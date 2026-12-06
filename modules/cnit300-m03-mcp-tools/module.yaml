@@ -1,0 +1,77 @@
+id: cnit300.m03.mcp-tools
+title: Stout Store's Tools as a Reliable MCP Server
+course: CNIT300
+version: 0.1.0
+type: lab
+status: draft
+duration_min: 240
+authors:
+- Holly Yuan
+last_updated: '2026-12-05'
+prerequisites:
+- cnit300.m02.agent-loop
+summary: 'Business problem: the store''s API will serve more than one agent (support now, operations later),
+  and a bad refund call costs the store real money, so its tools must be shared and hard to misuse. Students
+  expose the store API as MCP tools (get_order, check_inventory, start_return, issue_refund) designed
+  for reliability: typed schemas, input validation (a refund can never exceed the order total), structured
+  errors, and timeouts. They serve them from a local MCP server with the spec version pinned, connect
+  the support agent as an MCP client, and inject faults (the store API timing out during a sale) through
+  simulated responses to show the agent recovers or stops. Everything runs offline. The lesson compares
+  hosting a tool as a stateless Lambda behind AgentCore Gateway (deployed in module 7) with a container
+  on Amazon ECS.'
+starts_from: 'checkpoint 02: the module 2 support agent with its stopping conditions'
+live_aws: false
+est_cost_usd: 0.0
+outcomes:
+- CO2
+objectives:
+- id: obj1
+  statement: Design schemas for the Stout Store tools (get_order, check_inventory, start_return, issue_refund)
+    with typed parameters, input validation such as a refund no larger than the order total, and structured
+    errors that tell the agent whether to retry, correct its arguments, or stop.
+  bloom: create
+  assessed_by:
+  - lab_tests.rejects_invalid_arguments
+  - lab_tests.refund_capped_at_order_total
+  - lab_tests.returns_structured_error
+  evidence:
+  - market-2026-12#S6
+- id: obj2
+  statement: Build a local MCP server that exposes the store tools, and connect the support agent to it
+    as an MCP client.
+  bloom: create
+  assessed_by:
+  - lab_tests.server_lists_tools
+  - lab_tests.agent_calls_tool_over_mcp
+  evidence:
+  - market-2026-12#S1
+  - market-2026-12#S6
+- id: obj3
+  statement: Evaluate the support agent's behavior under injected store API faults (timeouts, malformed
+    order records, transient errors) and show that it recovers or stops with a clear reason.
+  bloom: evaluate
+  assessed_by:
+  - lab_tests.recovers_from_transient_fault
+  - lab_tests.stops_on_persistent_fault
+  - report.fault_injection_results
+  evidence:
+  - market-2026-12#S6
+  - market-2026-12#S10
+- id: obj4
+  statement: Justify, for each Stout Store tool, hosting it as a stateless Lambda MCP server behind AgentCore
+    Gateway or as a container-hosted MCP server on Amazon ECS.
+  bloom: evaluate
+  assessed_by:
+  - quiz.tool_hosting_choice
+  evidence:
+  - market-2026-12#S6
+content: content.md
+rubric: rubrics/lab.yaml
+software:
+- Python 3.12
+- strands-agents 1.69.0
+- mcp 2.3.0
+changelog: 0.1.0 initial build from the approved course map (course.yaml 1.0.0).
+provenance:
+  generated_by: CNIT 300 agents (lab-engineer, content-developer, sme-reviewer)
+  reviewed_by: pending
