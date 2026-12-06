@@ -61,7 +61,9 @@ $env:CNIT300_IMPL = "starter"; python -m pytest tests -q -k max_iterations
 ```
 
 Until you finish a TODO, its tests fail. A stop test fails with `ScriptExhausted`, because
-nothing stopped the runaway script. A finished starter passes the whole suite.
+nothing stopped the runaway script. A finished starter passes the whole suite. A few tests are
+CI-only checks on the untouched starter, and the live Bedrock test is opt-in. Both show as
+skipped in your runs, which is expected.
 
 ## 01 The agent loop, on a simulated model
 
@@ -308,7 +310,7 @@ fields are used in strands-agents 1.69.0:
 - `BeforeToolCallEvent.cancel_tool = "<text>"` skips one tool call. The model sees `<text>` as
   an error result. Only the circuit breaker uses it.
 
-Either way, `agent(...)` returns normally. Nothing raises. The text comes from `_record_stop`.
+In every case `agent(...)` returns normally. Nothing raises. The text comes from `_record_stop`.
 It logs the reason and the detail, saves both in `agent.state`, and returns the text the
 customer sees:
 
@@ -512,9 +514,12 @@ Its `reset()` does nothing. When the store goes down, the first ticket pays for
 `failure_threshold` failed calls. Every ticket after it, until the cool-down ends, is answered
 at once without calling the store. A counter that reset on every message would make every new
 ticket pay for three failed calls again, which is the cost the pattern exists to prevent. To
-share the state, give every agent that calls the store the same `CircuitBreaker` object. This
-lab keeps that state in one Python object, so it is shared within one process only. One
-breaker belongs to one dependency. A second API would get its own breaker.
+share the state, give every agent that calls the store the same `CircuitBreaker` object.
+`default_stopping_conditions()` creates a new breaker each time it is called. A server that
+builds a new agent for each message (section 02) must therefore create one breaker at startup
+and pass it in `stop_conditions` to every agent. This lab keeps the breaker's state in one
+Python object, so it is shared within one process only. One breaker belongs to one dependency.
+A second API would get its own breaker.
 
 **Only availability failures count.** A `store_unavailable` error means the store failed. An
 `unknown_order` or `unknown_product` error means the store answered and the request was wrong,
@@ -758,9 +763,9 @@ hard limit on a single store API call belongs in the tool itself, which module 3
 Every brake in this lab runs inside the agent's Python process. It works only if that code is
 correct and the process keeps running. AWS also offers guards outside the process.
 
-- **Step Functions.** A Step Functions state machine can set `TimeoutSeconds` on a state, so a
-  step that runs too long fails. Its `Retry` and `Catch` fields retry an error with backoff or
-  route it to a fallback state.
+- **Step Functions.** A Step Functions state machine can set `TimeoutSeconds`, for the whole
+  execution or for one task, so work that runs too long fails. The `Retry` and `Catch` fields
+  on a state retry an error with backoff or route it to a fallback state.
 - **Lambda.** A Lambda function's timeout ends the invocation, whatever the code is doing.
 - **IAM.** An IAM policy that allows `bedrock:InvokeModel*` only on specific model or
   inference-profile ARNs bounds which models the agent can call at all.
@@ -770,20 +775,20 @@ hook cannot promise. They are also coarse. None of them sees a token count, and 
 `store_unavailable` from `unknown_order`. Use both layers: service-level guards as the outer
 bound, and hooks or the built-in limits for policy inside a run.
 
-> **On the exam (AIP-C01).** This module maps to Content Domain 2, Implementation and
-> Integration (26% of scored content), of the AWS Certified Generative AI Developer -
-> Professional exam.
+> **On the exam (AIP-C01).** The exam guide places agents in Content Domain 2, which is 26% of
+> the exam.
 >
 > - **Sections 03 to 06** (iteration cap, token budget, timeout, circuit breaker): Skill 2.1.3,
->   safeguarded AI workflows. The guide names "using Step Functions to implement stopping
->   conditions, Lambda functions to implement timeout mechanisms, IAM policies to enforce
->   resource boundaries, circuit breakers to mitigate failures". The previous subsection covers
->   the service-level side.
+>   safeguarded AI workflows. The skill names stopping conditions, timeout mechanisms, IAM
+>   policies to enforce resource boundaries, and circuit breakers to mitigate failures. The
+>   exam frames these controls with AWS services: Step Functions for stopping conditions,
+>   Lambda timeouts, and IAM boundaries. The previous subsection covers that side.
 > - **Sections 02 and 07** (a Strands agent, conversation state, limits that reset per run):
 >   Skill 2.1.1, Strands Agents and state management.
-> - **Sections 03 to 06 as hooks, and section 02's structured tool errors:** Skill 2.1.6,
->   "using the Strands API to implement custom behaviors", and error handling.
-> - **Section 07, retries count as calls:** Skill 2.4.3, exponential backoff.
+> - **Sections 03 to 06 written as hooks, and section 02's structured tool errors:** Skill
+>   2.1.6, custom behaviors through the Strands API, and error handling.
+> - **Section 07, "Retries count as calls unless you count responses":** Skill 2.4.3,
+>   exponential backoff.
 
 ## 08 Quiz: runaway and failing transcripts
 
