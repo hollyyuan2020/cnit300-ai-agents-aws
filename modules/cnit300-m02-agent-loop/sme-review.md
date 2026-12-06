@@ -1,323 +1,187 @@
-# SME review: cnit300.m02.agent-loop (v0.1.0)
+# SME review 2: cnit300.m02.agent-loop (v0.2.0)
 
 Reviewer: sme-reviewer · Date: 2026-12-05 · Pinned: strands-agents 1.69.0 (read from `.venv/Lib/site-packages/strands`)
-Scope: `content.md`, `labs/`, `tests/test_lab.py`, `module.yaml`. Static review against the installed source and the
-official docs. I did not execute the test suite.
+Scope: `content.md`, `labs/`, `tests/test_lab.py`, `module.yaml`. This is a static review against the installed source
+and the official docs. I did not run the suite. The team reports that it passes, and that the pristine starter fails
+with `CNIT300_CHECK_STARTER=1`.
 
-## Verdict: **revise**
+## Verdict: **approve with minor changes**
 
-The Strands mechanics in the lesson are mostly right. `BeforeModelCallEvent.cancel`, `AfterToolsEvent.end_turn`,
-`stop_response.message["metadata"]["usage"]`, `agent.state`, and `event_loop_metrics.accumulated_usage` all behave as
-described in 1.69.0. The checkpoint and quiz arithmetic is correct. The module has no secrets and creates no AWS
-resources.
+All 16 findings from review 1 are resolved (two blockers, five majors, nine minors). The new code is correct
+against 1.69.0:
+- The response-counting cap, the shared circuit breaker (closed, open, half-open, cool-down), the `CNIT300_IMPL`
+  fixture, and the `builtin_limits` demo all behave as described.
+- The checkpoint and quiz arithmetic is correct.
+- The AIP-C01 box matches the official exam guide.
 
-It needs revision for three reasons:
-
-1. The lab tests never run student code, so they cannot prove the objectives.
-2. One test fails on a correctly completed starter, yet checkpoint 06b says the full suite passes.
-3. The lesson does not mention the built-in `limits` and `cancel_signal` controls in 1.69.0. It also misses two hook
-   interactions (retries and concurrency) that change when the stops fire.
-
----
-
-## Blockers
-
-### B1. The objective tests run against `labs/solution`, never the student's `labs/starter`
-
-- **Location:** `tests/test_lab.py`: `agent_mod = importlib.import_module("solution.support_agent")` and
-  `stopping = importlib.import_module("solution.stopping")`. In `content.md` §02: "The lab tests import
-  `labs/solution`, the reference your work is held to." Checkpoints 02–06 ("The three tests pass", "Both tests
-  pass", and so on) depend on these tests.
-- **What is wrong:**
-  - Every `lab_tests.*` item listed in `module.yaml` (`agent_calls_tool`, `stops_at_max_iterations`, and the rest)
-    passes on a fresh clone before the student writes a line. They do not show that a student met obj1 or obj2,
-    and the checkpoint test commands give students a false pass.
-  - The starter never fails these tests "for the right reason", because it is never tested. If it were, the failures
-    would be the right ones: `ScriptExhausted` for the four stop tests, and the tool list for `agent_calls_tool`.
-  - `test_state_persists_across_turns` and `test_store_error_reaches_model_as_tool_result` pass on the untouched
-    starter too. The starter already provides `get_order` and the history, so the "keeps conversation state" part
-    of obj1 does not measure anything the student built.
-- **Fix:**
-  - Parametrize the objective tests over the implementation package, for example a fixture reading
-    `CNIT300_IMPL=starter|solution`, defaulting to `starter` for students.
-  - In CI, run `solution` (must pass) and `starter` with `pytest.mark.xfail(strict=True, raises=ScriptExhausted)` on
-    the four stop tests and a tool-list assertion on `agent_calls_tool`. This proves the starter fails for the
-    intended reason.
-  - Change the checkpoint commands in §02–§06 to run against the starter.
-  - Either add a student-built element to obj1's state test, or reword obj1 so it does not claim the student
-    implements state.
-- **Source:** the repository rule in `CLAUDE.md` ("lab tests pass offline", tests prove the lab); `module.yaml`
-  `assessed_by`.
-
-### B2. `test_starter_imports_and_answers_order_question` fails once the student finishes the lab
-
-- **Location:** `tests/test_lab.py`: `assert model.requests[0]["tools"] == ["get_order"]  # check_inventory is the
-  student's TODO` and `assert text.count("TODO") >= 4`. In `content.md` §06, Checkpoint 06b: "The full test suite
-  passes."
-- **What is wrong:** After TODO (02), the starter offers `["get_order", "check_inventory"]`, so the first assert
-  fails. A student who deletes the TODO comments also fails the second. The handout tells students the full suite
-  passes, and it will not on correct work.
-- **Fix:** Make the starter-shape checks CI-only, for example skipped unless `CNIT300_CI=1`, or run them against a
-  frozen copy of the pristine starter. Keep only `imports and answers an order question` in the student-run suite.
-- **Source:** the test file itself, together with `labs/starter/support_agent.py` (`return [get_order]` → student
-  edits to `[get_order, check_inventory]`).
+The eight new findings below are all minor. None blocks release. N1 and N2 should be fixed before students see the
+module.
 
 ---
 
-## Major
+## Review 1 findings: resolution
 
-### M1. The built-in `limits` and `cancel_signal` of strands-agents 1.69.0 are not mentioned; one claim is misleading
+| ID | Status | Evidence |
+|---|---|---|
+| **B1** Tests never run student code | **Resolved** | The `impl` fixture loads `labs/<CNIT300_IMPL>`, and every checkpoint command sets `$env:CNIT300_IMPL = "starter"`. The CI-only checks are `test_pristine_starter_runs_away` (it walks `__cause__` to find `ScriptExhausted`), `_lacks_check_inventory`, and `_does_not_resume_history`. Task 02b (`history` → `messages=copy.deepcopy(...)`) gives obj1's state test something the student builds. The default is `solution`, not `starter` as review 1 suggested. That is acceptable because §10 covers the false pass. See N8 for a small hardening. |
+| **B2** Starter-shape test fails on finished work | **Resolved** | The shape asserts moved to `@ci_only test_pristine_starter_shape`. `test_starter_imports_and_answers_order_question` passes on both the pristine and the finished starter. |
+| **M1** Built-in `limits` / `cancel_signal` not mentioned | **Resolved** | §01 now says "By default nothing limits the loop." The §06 subsection and `builtin_limits.py` match `types/agent.py` `Limits` (L154–199), `Agent.__call__` (L982–997), and `Agent.cancel` (L688–760), including "on an idle agent… cancels the next invocation". `retry_strategy=None` disabling retries is correct (agent.py L598–600). See N5 for two missing caveats. |
+| **M2** Retries consume the cap | **Resolved** | `MaxIterations` counts in `AfterModelCallEvent` only when `stop_response` is set. That is correct for throttling: `ModelRetryStrategy` retries exceptions only (`event_loop/_retry.py` L74–83), and the exception path has `stop_response=None` (event_loop.py L829–836). The `stop_reason(agent)` guard is needed and correct, because the `cancel` path fires `AfterModelCallEvent` with a stop message (L684–693). `test_max_iterations_ignores_model_retries` proves it. The §07 design limit was added. See N3 for one overgeneralization. |
+| **M3** "Circuit breaker" was a per-run counter | **Resolved** | The breaker is now closed, open, and half-open with a cool-down, and its state is shared (`reset()` is a no-op). It counts only `store_unavailable`, uses `SequentialToolExecutor`, and skips calls with `cancel_tool`. Skipped calls are excluded through `AfterToolCallEvent.cancel_message`, which is set for hook-cancelled calls (`tools/executors/_executor.py` L252–273). Six tests cover the states. See N2 for concurrency. |
+| **M4** Wrong claim about tool exceptions | **Resolved** | §02 now says that `@tool` catches exceptions and gives three reasons for structured errors. The troubleshooting row was replaced. |
+| **M5** No AIP-C01 framing | **Resolved** | The "On the exam" box and "In-process hooks and service-level guards" were added. The box matches the guide: Domain 2 is "26% of scored content", and the Skills 2.1.1, 2.1.3, 2.1.6, and 2.4.3 wording matches the exam guide. Step Functions `TimeoutSeconds`/`Retry`/`Catch`, the Lambda timeout, and IAM scoping are described correctly. |
+| **m1** URLs | **Resolved** | All four Strands URLs load with the expected titles (Agent loop, State Management, Create custom tools, Hooks). The Hooks page confirms reverse order for After events. |
+| **m2** Callback ordering | **Resolved** | §03 now covers reverse order for After* events. §06 explains that `end_turn` ends the run before any further model call. |
+| **m3** Tokens vs dollars; overshoot | **Resolved** | §04 now covers price weighting and the cache-token fields. §07 covers `projected_input_tokens` + `max_tokens` (event_loop.py L641–651). The example now uses 4,600/1,300, which no longer gives away Q3. |
+| **m4** Stop text leaks limits | **Resolved** | `STOP_MESSAGE` is neutral, and the detail goes only to the log and `agent.state`. `assert_neutral_stop` enforces both. The history effect is explained. |
+| **m5** Timeout test misnamed | **Resolved** | Split into `test_timeout_uses_real_clock_by_default` (`clock is time.monotonic`) and `test_zero_timeout_stops_before_first_call`. |
+| **m6** Live test unbounded | **Resolved, with residue** | Region, an inference-profile ID, the single IAM action (`InvokeModelWithResponseStream`), `aws login` / SSO, and a token bound are now stated. The installed botocore has the `login` credential provider (`credentials.py` L2735). See N1 and N6. |
+| **m7** Tool-result auto-detection | **Resolved** | `_store_result` wraps data explicitly, and §02 explains why. `test_success_is_wrapped_as_explicit_tool_result` checks it. |
+| **m8** Conversation manager omitted | **Resolved** | §07 now mentions the sliding-window manager. |
+| **m9** Unused `mcp` in software | **Resolved** | Removed from `module.yaml`. |
 
-- **Location:** `content.md` §01: "Nothing in the loop itself limits how many passes it makes. That is the problem
-  this lab solves." §03–§05 build turn, token, and time limits by hand.
+---
+
+## New findings
+
+### N1 (minor). The "Enable model access" step is outdated
+
+- **Location:**
+  - `content.md` §09: "Enable model access for it in the Bedrock console first."
+  - `tests/test_lab.py` `test_live_bedrock_smoke` docstring: "Enable model access for it in the Bedrock console first."
 - **What is wrong:**
-  - 1.69.0 ships per-invocation limits: `agent(prompt, limits={"turns": 6, "total_tokens": 2000})`. They stop
-    with `result.stop_reason` set to `"limit_turns"` or `"limit_total_tokens"`, and no exception is raised.
-  - 1.69.0 also ships cooperative cancellation for timeouts: a caller-owned `cancel_signal=threading.Event()` or
-    `agent.cancel()`, with `stop_reason="cancelled"`.
-  - Current good practice is to use the built-ins for turns, tokens, and timeouts, and hooks for custom policy such
-    as a failure breaker. Students aiming at a professional cert should know the built-ins exist.
-  - The hook-based stops end with `AgentResult.stop_reason == "end_turn"` (event_loop.py, cancel branch:
-    `stop_reason = "end_turn"`). A caller cannot tell a forced stop from a normal finish without `agent.state`. The
-    built-ins report a distinct `stop_reason`.
-- **Fix:**
-  - Reword the §01 sentence: "By default nothing limits the loop."
-  - Add a short §06b or §07 subsection showing `limits=` and `cancel_signal=` and how each reports its stop.
-  - Explain that the lab builds the limits as hooks to teach the hook lifecycle, and that production code should
-    prefer the built-ins plus a custom hook for the breaker.
-  - Optionally have `_record_stop` also be read from `result.stop_reason` where possible.
-- **Source:** `strands/types/agent.py` `class Limits` (lines 154–199); `strands/agent/agent.py` `__call__`
-  docstring for `limits` and `cancel_signal` (lines 982–997); docs "Agent Loop → Invocation Limits / Cancellation":
-  https://strandsagents.com/docs/user-guide/sdk/agents/agent-loop/
+  - Since October 2025, all serverless Bedrock models are enabled by default, and the model access page is
+    retired. Students will look for a page that no longer exists.
+  - Anthropic models still need a one-time usage form.
+  - Access is now governed by IAM and SCPs.
+- **Fix:** Replace the sentence with: "Serverless models such as Nova Micro are enabled by default. Anthropic models
+  need a one-time use-case form the first time. Your IAM policy (below) controls access."
+- **Source:** https://aws.amazon.com/about-aws/whats-new/2025/10/amazon-bedrock-automatic-enablement-serverless-foundation-models
 
-### M2. `MaxIterations` and `Timeout` interact badly with model retries; the stop can fire on throttling, not on runaway behavior
+### N2 (minor). The shared breaker is not thread-safe, and half-open admits more than one trial across agents
 
-- **Location:** `content.md` §03: "The simplest brake counts model calls per run." `stopping.py`
-  `MaxIterations.before_model_call` (`self.calls += 1`). §07 "Design limits" lists only three limits.
+- **Location:** `content.md` §06: "give every agent that calls the store the same `CircuitBreaker` object" and
+  "Half-open. One trial call." `stopping.py` `CircuitBreaker.before_tool_call`.
 - **What is wrong:**
-  - In 1.69.0, `BeforeModelCallEvent` fires on every attempt inside the model retry loop, not once per model turn.
-    The `while True:` loop in `_handle_model_execution` (event_loop.py ~628–857) re-enters on
-    `AfterModelCallEvent.retry`.
-  - The default `ModelRetryStrategy` retries throttling up to `max_attempts=6` with a 4 s initial and 240 s maximum
-    backoff (agent.py line 375). Empty-tool-use responses are also retried.
-  - Under Bedrock throttling, which is exactly what happens during the lesson's Black Friday rush, `MaxIterations(6)`
-    can trip after one useful call plus five throttled attempts. It then logs `max_iterations` for what was really
-    throttling.
-  - `Timeout(30.0)` trips during backoff the same way, because it is checked at each retry attempt.
-  - `MaxIterations` also increments for a call that a later-registered condition then cancels. That case is
-    harmless only because the run ends.
-  - The stop reason is wrong for the operator, and the ScriptedModel tests cannot reveal any of this.
+  - The lesson tells a server to share one breaker across per-message agents. A server handles those messages
+    concurrently.
+  - `before_tool_call` does nothing when `state == HALF_OPEN`. While one agent's trial call is in flight, every
+    other agent's store call goes through too.
+  - The state changes (`failures += 1`, `state, failures = CLOSED, 0`) are unsynchronized.
+  - `SequentialToolExecutor` serializes calls within one agent only, so §06's claim that it prevents several trial
+    calls holds only for a single agent.
+  - The lesson also does not say that the per-run conditions (`MaxIterations`, `TokenBudget`, `Timeout`) must
+    **not** be shared. Their counters live on the instance. A student who shares the whole
+    `default_stopping_conditions()` list gets counters mixed across tickets.
 - **Fix:**
-  - Count completed model responses in `AfterModelCallEvent` when `stop_response is not None`, and check the count
-    in `BeforeModelCallEvent`. Alternatively use `limits={"turns": N}`, which counts loop turns.
-  - Add a §07 design limit: "retries count as calls unless you count responses."
-  - Add a test with a model that raises `ModelThrottledException` once, using `retry_strategy` with zero delay, and
-    assert the cap is not consumed by the retry.
-  - This is also AIP-C01 Skill 2.4.3 material (exponential backoff), so it is worth teaching.
-- **Source:** `strands/event_loop/event_loop.py` lines 626–857; `strands/agent/agent.py` lines 375 and 592–602;
-  https://strandsagents.com/docs/user-guide/sdk/agents/agent-loop/
-
-### M3. The "circuit breaker" is a per-run consecutive-failure counter, not the circuit-breaker pattern
-
-- **Location:** `content.md` §06: "The breaker opens after `max_failures` tool failures in a row." `stopping.py`
-  `CircuitBreaker` resets in `_start_run` on every `BeforeInvocationEvent`. Log text: "store calls failed in a
-  row."
-- **What is wrong:**
-  - A circuit breaker keeps shared state across requests and has closed, open, and half-open states with a
-    cool-down. This class forgets everything at the start of each customer message.
-  - When the store API is down, every new ticket makes three more failing calls before stopping. That is the cost
-    the pattern exists to prevent.
-  - It counts every `status == "error"` result, including errors the model causes. Transcript B's `unknown_product`
-    errors come from bad SKUs the model invented, not a store outage, yet they are logged as "store calls failed".
-  - Under the default `ConcurrentToolExecutor` (agent.py line 618), "in a row" inside one batch depends on completion
-    order. One model turn that issues three failing calls opens the breaker after a single model call.
-  - AIP-C01 Skill 2.1.3 names "circuit breakers to mitigate failures". Students should leave with the real pattern.
-- **Fix:**
-  - Either rename the class (`ConsecutiveToolFailures`), or keep the name and add a short paragraph naming the
-    missing parts: shared state, open/half-open/cool-down, and per-dependency scope. Point forward to the module
-    that implements them.
-  - Count only availability errors, for example a `store_unavailable` code, separately from input errors.
-  - Note the concurrent-executor ordering, or pass `tool_executor=SequentialToolExecutor()` for determinism.
-- **Source:** `strands/agent/agent.py` line 618 (`ConcurrentToolExecutor()` default); AIP-C01 Domain 2, Skill 2.1.3:
-  https://docs.aws.amazon.com/aws-certification/latest/ai-professional-01/ai-professional-01-domain2.html; pattern
-  definition (AWS Prescriptive Guidance, circuit breaker):
+  - Either add a `threading.Lock` around state changes and cancel other calls while a trial is in flight (for
+    example, a `trial_in_flight` flag), or state the single-threaded limitation plainly in §06.
+  - Add: "Create the three per-run conditions fresh for each agent, and share only the breaker."
+  - Point to the later module for a cross-process store, as the AWS pattern does with DynamoDB.
+- **Source:** AWS Prescriptive Guidance, circuit breaker, "Multithreaded calls":
   https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/circuit-breaker.html
 
-### M4. Wrong claim about tool exceptions (troubleshooting and §02)
+### N3 (minor). "Counting only real responses… ignores retries" is true for throttling only
 
-- **Location:** `content.md` §10: "The circuit breaker never opens | The tool raised instead of returning
-  `_store_error_result(err)`…". §02: "A tool should not let that exception escape…" and `_store_error_result`'s
-  docstring "not a crash."
+- **Location:** `content.md` §03: "A failed attempt reaches `AfterModelCallEvent` with `stop_response` set to
+  `None`, so counting only real responses there ignores retries."
 - **What is wrong:**
-  - In 1.69.0, the `@tool` decorator catches every exception. It returns `{"status": "error", "content": [{"text":
-    "Error: StoreError - <message>"}]}` (decorator.py lines 661–685).
-  - A raising tool neither crashes the agent nor hides the failure from the breaker. The breaker still opens.
-  - The troubleshooting advice sends students to the wrong cause and teaches a wrong model of Strands error
-    handling.
+  - In 1.69.0, a `tool_use` reply with no `toolUse` block is retried up to twice (`_MAX_EMPTY_TOOL_USE_RETRIES`,
+    event_loop.py L810–820) after `AfterModelCallEvent` has fired **with** a `stop_response`. The same holds for
+    any hook that sets `event.retry` on a response.
+  - `MaxIterations` counts those retries, and `TokenBudget` adds their tokens. Both are defensible, because the
+    model did respond and was billed. The sentence still overstates the guarantee.
+- **Fix:** Say "ignores throttling retries". Add one clause: "A retried malformed reply is counted, because the model
+  answered and you paid for it."
+- **Source:** `strands/event_loop/event_loop.py` L799–825; `strands/event_loop/_retry.py` L74–83.
+
+### N4 (minor). Quiz Transcript D contradicts the lesson on growing input
+
+- **Location:** §08 Transcript D: "Each run makes 2 model calls… and uses about 600 tokens."
+- **What is wrong:**
+  - §04 and Q5 teach that each call resends the conversation, so later runs cost more. Fifteen runs on one
+    conversation cannot each use 600 tokens.
+  - Q14's expected answer (15 × 600 = 9,000) is therefore wrong for an attentive student.
+- **Fix:** Either give rising per-run figures, or say "an average of about 600 tokens per run". Then ask in Q14 why
+  the figure rises, and how the sliding-window manager limits the rise.
+
+### N5 (minor). The built-in limits section omits two caveats it relies on elsewhere
+
+- **Location:** §06 "The built-in limits in Strands 1.69.0", and `builtin_limits.py` `ask_with_deadline`.
+- **What is wrong:**
+  1. Both token limits are soft. `total_tokens` and `output_tokens` "can overshoot" by one response, exactly like
+     `TokenBudget`. The section suggests that only the hook overshoots.
+  2. `cancel_signal` is cooperative. It is checked during model streaming and before tool execution, so a hung
+     non-MCP tool is not interrupted, which is the same limitation §07 gives for `Timeout`.
+  3. The docstring also says that an already-set event "may" still issue one model request, which records the user
+     turn. It adds: "Clear the event before reusing it."
+  4. `ask_with_deadline(..., cancel_signal=e)` never clears a caller's event, so reusing it cancels the next call
+     at once.
+- **Fix:** Add two sentences: "Token limits are soft, like `TokenBudget`" and "Cancellation is cooperative. Use a
+  fresh event per call, or clear it."
+- **Source:** `strands/agent/agent.py` L696–700 and L982–997;
+  https://strandsagents.com/docs/user-guide/sdk/agents/agent-loop/
+
+### N6 (minor). The live cost bound is right, but the reasoning is muddled
+
+- **Location:** §09 "Worst-case cost" and the `test_live_bedrock_smoke` docstring: "It stops once 4,000 tokens are
+  used… overshoot… under 7,000 tokens."
+- **What is wrong:**
+  - The binding limit is `MaxIterations(3)`, not the budget. The bound is at most 3 calls × (input + 256 output).
+  - The "about 2,000 input" figure is an unstated assumption.
 - **Fix:**
-  - Drop that cause from the troubleshooting row. The real causes are comparing the wrong key or value, or never
-    incrementing.
-  - In §02, give the real reason for `_store_error_result`: the model gets a stable machine-readable `code` and a
-    curated `message` instead of an exception string. The pattern also avoids leaking exception text, such as
-    internals or stack details from real APIs, to the model.
-- **Source:** `strands/tools/decorator.py` lines 657–714; docs "Create custom tools → Custom Return Type":
-  https://strandsagents.com/docs/user-guide/sdk/tools/custom-tools/
+  - Rewrite the bound as: "At most 3 model calls. Each sends the system prompt, two tool specs, and a short history
+    (well under 2,000 tokens) and returns at most 256 tokens. That is under 7,000 tokens."
+  - Optionally state the dollar ceiling at the current Nova Micro price from the pricing page.
+  - Optional least-privilege tightening: add a `bedrock:InferenceProfileArn` condition on the foundation-model
+    statement, so the model can be invoked only through the profile.
+- **Source:** https://docs.aws.amazon.com/bedrock/latest/userguide/inference-profiles-prereq.html;
+  https://aws.amazon.com/bedrock/pricing/
 
-### M5. No AIP-C01 framing, though the course targets that exam
+### N7 (minor). The AIP-C01 box could also name Skill 2.5.1
 
-- **Location:** `content.md` (whole file) and `module.yaml`. Neither mentions AIP-C01.
+- **Location:** §07 "On the exam" box.
+- **What is wrong:** This is not an error. Skill 2.5.1 ("token limit management, retry strategies to handle model
+  timeouts") matches §04 and the §07 retry discussion more directly than 2.4.3 does. 2.4.3 names "the AWS SDK for
+  exponential backoff… fallback mechanisms for graceful degradation", and the neutral `STOP_MESSAGE` is a fair
+  example of graceful degradation worth pointing out.
+- **Fix:** Optionally add 2.5.1 next to 2.4.3.
+- **Source:** https://docs.aws.amazon.com/aws-certification/latest/ai-professional-01/ai-professional-01-domain2.html
+
+### N8 (minor). The test harness and contract can be tightened
+
+- **Location:** `tests/test_lab.py` (`IMPL_NAME` defaults to `solution`); `module.yaml` obj2 `assessed_by`.
 - **What is wrong:**
-  - This module is close to a direct match for AIP-C01 Skill 2.1.3: "Develop safeguarded AI workflows… stopping
-    conditions… timeout mechanisms… IAM policies to enforce resource boundaries, circuit breakers". It also covers
-    Skill 2.1.1 (Strands Agents, state management) and Skill 2.1.6 (Strands API custom behaviors, error handling).
-  - The exam frames these controls with AWS services: Step Functions for stopping conditions, Lambda timeouts, and
-    IAM boundaries. Students who only see in-process hooks will miss the service-level answers.
-  - The exam guide puts agents in Domain 2 (26%) and cost in Domain 4 (12%). Cite these figures accurately if you
-    use them.
-- **Fix:** Add a short "On the exam" box mapping §03–§07 to Skills 2.1.3, 2.1.1, and 2.1.6, and §M2's retry issue to
-  2.4.3. Add one paragraph contrasting in-process hooks with service-level guards: Step Functions state-machine
-  `TimeoutSeconds` and Retry/Catch, Lambda function timeout, and IAM scoping of `bedrock:InvokeModel*`.
-- **Source:** https://docs.aws.amazon.com/aws-certification/latest/ai-professional-01/ai-professional-01.html and
-  https://docs.aws.amazon.com/aws-certification/latest/ai-professional-01/ai-professional-01-domain2.html
-
----
-
-## Minor
-
-### m1. One reference URL is a 404; the others resolve but are not canonical, and none documents the two fields the lab depends on
-
-- **Location:** `content.md` §11.
-- **What is wrong:**
-  - `https://strandsagents.com/latest/documentation/docs/user-guide/concepts/tools/python-tools/` returns
-    **HTTP 404**.
-  - The agent-loop, state, and hooks URLs load. Their pages identify the canonical paths as
-    `/docs/user-guide/sdk/agents/...`.
-  - The Hooks page does not document `BeforeModelCallEvent.cancel` or `AfterToolsEvent.end_turn`. Its cancel
-    example uses `BeforeNodeCallEvent`.
-- **Fix:** Replace the four links with:
-  - https://strandsagents.com/docs/user-guide/sdk/agents/agent-loop/
-  - https://strandsagents.com/docs/user-guide/sdk/agents/state/
-  - https://strandsagents.com/docs/user-guide/sdk/tools/custom-tools/
-  - https://strandsagents.com/docs/user-guide/sdk/agents/hooks/
-
-  Keep the sentence pointing to `strands/hooks/events.py` as the authority for `cancel` and `end_turn`. That
-  sentence is correct and necessary.
-- **Source:** fetched 2026-12-05.
-
-### m2. Callback ordering is only half explained
-
-- **Location:** §03: "The first one to stop the run sets `event.cancel`, and the rest leave it alone."
-- **What is wrong:** This holds for `BeforeModelCallEvent`, whose callbacks run in registration order. `AfterToolsEvent`,
-  `AfterToolCallEvent`, and `AfterModelCallEvent` run callbacks in **reverse** registration order
-  (`should_reverse_callbacks = True`). A second `end_turn` condition registered later would win, not lose. Quiz Q8's
-  real answer is also not the `event.cancel` guard. The breaker ends the run at `AfterToolsEvent`, so no further
-  `BeforeModelCallEvent` fires.
-- **Fix:** Add one sentence on reverse ordering for After* events. Make the Q8 answer key say the run ended before
-  any `BeforeModelCallEvent`.
-- **Source:** `strands/hooks/events.py` lines 195–217, 268–314, 355–406; Hooks docs ("After event callbacks run in
-  reverse registration order").
-
-### m3. Cost framing: tokens are not dollars, and the overshoot is partly avoidable
-
-- **Location:** §04: "A token budget limits what the store pays for." §07: "the cost of that call is known only
-  after it returns."
-- **What is wrong:**
-  - On Bedrock, output tokens cost several times more than input tokens. Cached-input reads and writes are priced
-    separately and reported as `cacheReadInputTokens` and `cacheWriteInputTokens`. A `totalTokens` budget is a proxy
-    for cost, not a spend cap.
-  - In 1.69.0, `BeforeModelCallEvent.projected_input_tokens` gives an estimate of the next call's input before it is
-    sent. The input side of the overshoot can be checked in advance. Only output is unknown, and it is bounded by
-    the model's `max_tokens`.
+  - A student who runs a bare `python -m pytest tests -q` sees an all-green run against the solution. §10 explains
+    this, but nothing in the run itself shows which code was tested.
+  - obj2's `assessed_by` lists only the four "stops at" tests. The breaker's defining behavior (fails fast on the
+    next message, half-open recovery) and the retry-safe cap are tested but not part of the contract.
 - **Fix:**
-  - Add a sentence on price weighting, and optionally weight output tokens in `TokenBudget`.
-  - Mention `projected_input_tokens` plus `max_tokens` as the way to bound the next call before making it.
-  - §07 currently uses exactly Transcript A's numbers (1,900 → 2,750), which gives away quiz Q3. Change the example
-    figures.
-- **Source:** `strands/hooks/events.py` lines 331–340; Amazon Bedrock pricing: https://aws.amazon.com/bedrock/pricing/
-
-### m4. Customer-facing stop text leaks internal limits and enters the conversation history
-
-- **Location:** `_record_stop` returns `f"[stopped: {reason.value}] {detail} A Stout Store teammate will follow up."`,
-  with details such as "Used 1000 of 1000 tokens." and "Reached 6 model calls."
-- **What is wrong:**
-  - The text that §03 calls "what the customer sees" exposes internal budgets and limits to end users.
-  - It is also appended to `agent.messages` as an assistant turn (event_loop.py cancel branch, and lines 1180–1189
-    for `end_turn`), so the model reads it on the customer's next message.
-- **Fix:** Log `detail`, return a neutral customer message, and keep the reason in `agent.state`. Add one sentence
-  noting that the stop message becomes part of the history.
-- **Source:** `strands/event_loop/event_loop.py` lines 669–699 and 1180–1196.
-
-### m5. `test_timeout_uses_real_clock_by_default` does not test what its name says
-
-- **Location:** `tests/test_lab.py`: `stopping.Timeout(seconds=0.0)`, then `assert model.calls == 0`.
-- **What is wrong:** With a zero limit, `elapsed >= 0` is true for any clock, including a broken or fake one. The
-  test proves the stop fires before the first call, not that `time.monotonic` is the default.
-- **Fix:** Add `assert stopping.Timeout().clock is time.monotonic`, or rename the test to
-  `test_zero_timeout_stops_before_first_call`.
-- **Source:** the test itself.
-
-### m6. Live smoke test: cost, permissions, and model ID guidance are not bounded
-
-- **Location:** §09: "uses your own AWS login, costs a few cents at most". `test_live_bedrock_smoke`:
-  `CNIT300_BEDROCK_MODEL_ID=<a model id enabled in your account>`.
-- **What is wrong:**
-  - The cost depends on the model the student picks, which is unbounded. The worst case is about 4 calls, 6,000
-    tokens plus one call of overshoot, and `max_tokens=512`.
-  - The required IAM action is not stated. `BedrockModel` streams by default, so it needs
-    `bedrock:InvokeModelWithResponseStream`. No region is stated.
-  - Many current models require an inference-profile ID (for example `us.` prefixed IDs), not a base model ID.
-  - The assertion `... or stop_reason(agent) is not None` passes even if the agent was stopped before answering.
-    This is acceptable only because the test is ungraded.
-- **Fix:**
-  - Name a recommended low-cost model or inference profile and a region, and state the worst-case token bound and
-    the resulting dollar ceiling at that model's price.
-  - List the single IAM action needed, scoped to that model or profile ARN.
-  - Say how to sign in (`aws login` or IAM Identity Center, per course policy). Use no access keys.
-- **Source:** Bedrock pricing https://aws.amazon.com/bedrock/pricing/; Bedrock IAM actions:
-  https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazonbedrock.html; inference profiles:
-  https://docs.aws.amazon.com/bedrock/latest/userguide/inference-profiles-support.html
-
-### m7. Tool-result auto-detection pitfall worth one sentence
-
-- **Location:** §02, "Structured errors".
-- **What is wrong:** The `@tool` decorator treats **any** returned dict that has both `"status"` and `"content"` keys
-  as a ToolResult and passes it through unchanged (decorator.py line 689). Store records already use `"status"` (the
-  order status). If a record ever gains a `"content"` field, the model receives a malformed result.
-- **Fix:** Note the rule when introducing `_store_error_result`, or wrap business data explicitly as
-  `{"status": "success", "content": [{"json": data}]}`.
-- **Source:** `strands/tools/decorator.py` lines 687–714.
-
-### m8. "The conversation keeps growing across runs" omits the default conversation manager
-
-- **Location:** §07, "Limits reset per run". §08 Q5's premise: "each model call resends the whole conversation".
-- **What is wrong:** `Agent` uses a sliding-window conversation manager by default, which trims old messages. Growth
-  is real but bounded, and it does not account for cost on its own.
-- **Fix:** Add a clause such as "…until the agent's conversation manager trims it". It is fine to leave the details
-  to a later module.
-- **Source:** https://strandsagents.com/docs/user-guide/sdk/agents/agent-loop/ (context management section)
-
-### m9. `module.yaml` lists software the module does not use
-
-- **Location:** `module.yaml` `software: - mcp 2.3.0`.
-- **What is wrong:** No lab file imports MCP.
-- **Fix:** Remove it, or note that it is installed for later modules.
+  - Add a `pytest_report_header` (in a module `conftest.py`) that prints `CNIT300_IMPL=<name>` at the top of every
+    run.
+  - Optionally add `max_iterations_ignores_model_retries`, `open_breaker_fails_fast_on_next_message`, and
+    `circuit_breaker_half_open_recovers` to obj2's `assessed_by`. A module.yaml change needs a version bump.
 
 ---
 
 ## Verified correct (no action)
 
-- **Hook fields:** `BeforeModelCallEvent.cancel` (str → assistant text, stop `end_turn`), `AfterToolsEvent.end_turn`
-  (str → final assistant text, no further model call), `AfterModelCallEvent.stop_response`, which is `None` on model
-  failure, and `AfterToolCallEvent.result` as a ToolResult dict all match `strands/hooks/events.py` and
-  `event_loop.py`.
-- **Usage:** usage is attached as `message["metadata"]["usage"]` before `AfterModelCallEvent` (event_loop.py lines
-  771–788). The cancel path's message carries no metadata, so `TokenBudget` safely adds 0.
-- **Metrics:** `event_loop_metrics.accumulated_usage` accumulates across invocations (`telemetry/metrics.py`,
-  "across all requests"). `TokenBudget.used` resets per run, as §07 says.
-- **Arithmetic:** the checkpoint figures are correct: 720 tokens / 4 calls; `max_iterations 3`; `token_budget 2`
-  ("Used 1000 of 1000"); `token_budget 6` at 180 per call; `timeout 0`; `circuit_open 3`; the FakeClock trace
-  (0/4/8/12 s → 2 calls); and 06b's `max_iterations` after 6 calls. Transcripts A–C are internally consistent with
-  the stated rules.
-- **Security:** no secrets in the module (the test scans for them); the lab is offline by default with a network
-  guard in `test_demo_runs_offline`. The live test is opt-in and uses the student's own login.
-- **Cleanup:** cleanup is accurate. No AWS resources are created; env-var removal is given.
+- **Hook mechanics in 1.69.0:**
+  - `BeforeToolCallEvent.cancel_tool` gives an error `toolResult` with that text, and `AfterToolCallEvent` fires
+    with `cancel_message` set.
+  - `AfterToolsEvent.end_turn` and the reverse order for After events (`events.py` L215, L312, L404) behave as
+    described.
+- **Built-in limits:** `limits={"turns": 3}` → `limit_turns` after 3 model calls. `agent.cancel()` is thread-safe and
+  idempotent. The `stop_reason` values are as listed. `limit_structured_output_attempts` also exists but is
+  irrelevant here.
+- **Checkpoints:** the values are consistent with the code: 03 `max_iterations 3`; 04 `token_budget 2`, then
+  `token_budget 6` at 180 per call; 05 `timeout 0`; 06 `circuit_open 3 3 open`, then `circuit_open 4 3 open`; and 06b
+  `max_iterations` at 6 calls.
+- **Quiz answers:** Transcripts A–C work out correctly under the stated defaults:
+  - A: `token_budget` stops the run before step 11, at 2,750 tokens (750 over). Without the budget,
+    `max_iterations` stops it before step 13. The breaker never opens.
+  - B: the breaker never opens, and `max_iterations` stops the run before step 13.
+  - C: the breaker opens at 14:02:05, fails fast at 14:02:20, and at 14:02:50 lets a half-open trial through,
+    which succeeds and closes it.
+- **Security and cost:** the module has no secrets (the scan covers labs, tests, content, and yaml) and uses no access
+  keys. The live check is opt-in, with retries off. No AWS resources are created, and the cleanup in §09 is accurate.

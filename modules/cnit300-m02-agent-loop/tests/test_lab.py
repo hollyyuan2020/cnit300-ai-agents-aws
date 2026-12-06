@@ -560,16 +560,16 @@ def test_live_bedrock_smoke(impl):
         CNIT300_BEDROCK_REGION=us-east-1                     (optional; the default)
 
     Many current models must be called through an inference profile (the "us." prefix), not
-    the base model id. Enable model access for it in the Bedrock console first.
+    the base model id. Serverless models are enabled by default; IAM controls access.
 
     IAM: the agent streams, so your role needs one action, bedrock:InvokeModelWithResponseStream,
     on the inference profile ARN and on the foundation-model ARNs it routes to, for example
         arn:aws:bedrock:us-east-1:<account-id>:inference-profile/us.amazon.nova-micro-v1:0
         arn:aws:bedrock:*::foundation-model/amazon.nova-micro-v1:0
 
-    Cost bound: at most 3 model responses (MaxIterations(3)), each capped at 256 output
-    tokens, and the run stops once 4,000 tokens are used (TokenBudget(4000)), overshooting by
-    at most one call (about 2,000 input + 256 output tokens). That is under 7,000 tokens: a
+    Cost bound: MaxIterations(3) is the binding limit: at most 3 model calls, each sending well
+    under 2,000 input tokens (system prompt, two tool specs, short history) and returning at
+    most 256 tokens; TokenBudget(4000) is a second guard. That is under 7,000 tokens: a
     small fraction of a cent at Nova Micro's on-demand price (check
     https://aws.amazon.com/bedrock/pricing/ for the model you pick). Retries are off, so
     throttling fails the test instead of retrying.

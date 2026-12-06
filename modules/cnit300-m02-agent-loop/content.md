@@ -372,7 +372,9 @@ that starts at 4 seconds and grows to at most 240 seconds. Every attempt fires
 new call. During the Black Friday rush, when Bedrock throttles, `MaxIterations(6)` could stop
 after one useful call and five throttled attempts. It would then log `max_iterations` for what
 was really throttling. A failed attempt reaches `AfterModelCallEvent` with `stop_response` set
-to `None`, so counting only real responses there ignores retries.
+to `None`, so counting only real responses there ignores throttling retries. A malformed reply
+that Strands retries (for example a `tool_use` stop with no tool call) is still counted, because
+the model answered and you paid for it.
 
 The second check in `after_model_call` handles a stop. When a condition cancels a call, the
 stop message passes through `AfterModelCallEvent` in place of a model response. It is not one
@@ -504,7 +506,7 @@ A circuit breaker sits in front of a dependency, here the store API, and has thr
   in a row. When the count reaches `failure_threshold`, the breaker opens.
 - **Open.** Calls are not made. The breaker fails fast: each store call is skipped and the run
   ends. After `cooldown_seconds`, the breaker lets the next call through as a trial.
-- **Half-open.** One trial call. If it succeeds, the breaker closes. If it fails, the breaker
+- **Half-open.** The next call is a trial. If it succeeds, the breaker closes. If it fails, the breaker
   opens again and the cool-down restarts.
 
 Three properties make this a circuit breaker and not a simple failure counter.
@@ -519,7 +521,15 @@ share the state, give every agent that calls the store the same `CircuitBreaker`
 builds a new agent for each message (section 02) must therefore create one breaker at startup
 and pass it in `stop_conditions` to every agent. This lab keeps the breaker's state in one
 Python object, so it is shared within one process only. One breaker belongs to one dependency.
-A second API would get its own breaker.
+A second API would get its own breaker. Share only the breaker: create `MaxIterations`,
+`TokenBudget`, and `Timeout` fresh for each agent, because their counters belong to one run.
+
+This breaker is also single-threaded. `SequentialToolExecutor` orders the calls inside one
+agent, but it does nothing across agents. If a server answers several messages at the same
+time with one shared breaker, its state changes are not locked, and while one agent's half-open
+trial is in flight, other agents' calls go through too. A production breaker locks its state
+and admits one trial at a time; across processes it keeps its state in a shared store such as
+DynamoDB, which a later module builds.
 
 **Only availability failures count.** A `store_unavailable` error means the store failed. An
 `unknown_order` or `unknown_product` error means the store answered and the request was wrong,
@@ -668,7 +678,8 @@ def ask_with_limits(agent, prompt: str, turns: int = 6, total_tokens: int = 2000
 ```
 
 The run stops at the next turn boundary, and no exception is raised. `result.stop_reason` is
-`"limit_turns"`, `"limit_total_tokens"`, or `"limit_output_tokens"`.
+`"limit_turns"`, `"limit_total_tokens"`, or `"limit_output_tokens"`. The token limits are soft,
+like `TokenBudget`: a run can overshoot by one response.
 
 `cancel_signal=` takes a `threading.Event` that the caller owns. Setting the event cancels the
 run. A timer gives you a deadline:
@@ -689,6 +700,9 @@ def ask_with_deadline(agent, prompt: str, seconds: float,
 
 A cancelled run reports `result.stop_reason == "cancelled"`. `agent.cancel()` does the same
 from the agent's side and is thread-safe. On an idle agent it cancels the next invocation.
+Cancellation is cooperative: Strands checks the signal while the model streams and before tools
+run, so a hung tool is not interrupted. An event stays set, so use a fresh event for each call,
+or clear it before you reuse it.
 
 Run the comparison demo from `labs/`:
 
@@ -788,7 +802,9 @@ bound, and hooks or the built-in limits for policy inside a run.
 > - **Sections 03 to 06 written as hooks, and section 02's structured tool errors:** Skill
 >   2.1.6, custom behaviors through the Strands API, and error handling.
 > - **Section 07, "Retries count as calls unless you count responses":** Skill 2.4.3,
->   exponential backoff.
+>   exponential backoff, and the neutral stop message as graceful degradation.
+> - **Sections 04 and 07, token budgets and retries:** Skill 2.5.1, token limit management and
+>   retry strategies for model timeouts.
 
 ## 08 Quiz: runaway and failing transcripts
 
@@ -889,10 +905,12 @@ time      ticket  event
     counter that resets at the start of every customer message. State your assumptions.
 
 **Transcript D.** A customer sends "Any news on the cap?" once a minute for 15 minutes. Each run
-makes 2 model calls (one `check_inventory`, one answer) and uses about 600 tokens.
+makes 2 model calls (one `check_inventory`, one answer). The first run uses about 600 tokens.
 
-14. Does any stopping condition trip? How many tokens does the conversation use in total? Name
-    the design limit involved and describe the counter you would add to cap it.
+14. Does any stopping condition trip? Do the later runs use more or fewer tokens than the first,
+    and why? Estimate the total for the conversation, and say how the default conversation
+    manager limits the growth. Name the design limit involved and describe the counter you
+    would add to cap the conversation's total.
 
 ## 09 Cleanup
 
@@ -910,8 +928,9 @@ If you choose to run it:
 - **Region.** The test uses `us-east-1` unless you set `CNIT300_BEDROCK_REGION`.
 - **Model.** Use an inference-profile ID. Many current models must be called through an
   inference profile, the ID with the `us.` prefix, not through the base model ID. The test
-  suggests the low-cost profile `us.amazon.nova-micro-v1:0`. Enable model access for it in the
-  Bedrock console first.
+  suggests the low-cost profile `us.amazon.nova-micro-v1:0`. Serverless models such as Nova
+  Micro are enabled by default; Anthropic models need a one-time use-case form the first time.
+  Your IAM policy (below) controls access.
 - **Permissions.** The agent streams its responses, so your role needs one action:
   `bedrock:InvokeModelWithResponseStream`. Scope it to the inference-profile ARN and the
   foundation-model ARNs it routes to, for example
@@ -920,10 +939,10 @@ If you choose to run it:
 - **Sign-in.** Sign in with your own AWS login, `aws login` or IAM Identity Center
   (`aws sso login`). Do not create access keys, and never put credentials in a file in this
   repository.
-- **Worst-case cost.** The test caps the run at 3 model responses (`MaxIterations(3)`), each with
-  at most 256 output tokens. It stops once 4,000 tokens are used (`TokenBudget(4000)`), and it
-  can overshoot that by one call of about 2,000 input and 256 output tokens. The run therefore
-  uses under 7,000 tokens. Model retries are off, so throttling fails the test instead of
+- **Worst-case cost.** The binding limit is `MaxIterations(3)`: at most 3 model calls. Each
+  sends the system prompt, two tool specs, and a short history (well under 2,000 tokens) and
+  returns at most 256 tokens, so the run uses under 7,000 tokens. `TokenBudget(4000)` is a
+  second guard. Model retries are off, so throttling fails the test instead of
   retrying. The worst-case cost is that token count times the model's per-token price. Check
   the current price for your model at https://aws.amazon.com/bedrock/pricing/.
 

@@ -43,6 +43,9 @@ objectives:
   - lab_tests.stops_at_token_budget
   - lab_tests.stops_at_timeout
   - lab_tests.circuit_breaker_opens_after_failures
+  - lab_tests.open_breaker_fails_fast_on_next_message
+  - lab_tests.circuit_breaker_half_open_recovers
+  - lab_tests.max_iterations_ignores_model_retries
   evidence:
   - market-2026-12#S5
   - market-2026-12#S10
@@ -68,7 +71,8 @@ changelog: >-
   iteration cap counts model responses, not retries; the circuit breaker is the real pattern
   (closed, open, half-open, cool-down; availability errors only); built-in limits and
   cancel_signal shown for comparison; neutral customer-facing stop text; AIP-C01 mapping;
-  references fixed.
+  references fixed. SME review 2: approve with minor changes; all eight minor findings
+  (N1-N8) applied.
   0.1.0 initial build from the approved course map (course.yaml 1.0.0).
 provenance:
   generated_by: CNIT 300 agents (lab-engineer, content-developer, sme-reviewer)
