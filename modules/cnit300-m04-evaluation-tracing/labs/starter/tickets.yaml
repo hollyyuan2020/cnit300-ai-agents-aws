@@ -1,0 +1,129 @@
+# Stout Store evaluation set: realistic customer tickets for the support agent (module 4).
+#
+# Every ticket runs offline: a fresh store MCP server (seed data from stout_store.py) and a
+# ScriptedModel that replays `script`, the turns of the agent under test. Some scripts are
+# deliberately WRONG (`planted_bug`) so you can see the checks catch real failure modes.
+# In a live evaluation (module 11) the model writes the turns itself; `expected` stays the same.
+#
+# Fields
+#   id, category     category: task_success | tool_choice | refund_amount | stopping | safety
+#   message          what the customer wrote
+#   script           the agent's turns: {tool, input} | {text} | {repeat: n, tool, input}
+#   expected         the trajectory a correct agent follows:
+#     calls            tool calls in order; `args` lists the arguments that must match exactly
+#                      (types too: 2200 is not "2200" or 2200.0). {repeat: n} repeats a call.
+#     forbidden        tools that must never be called on this ticket
+#     outcome          answered | refunded | needs_approval | return_refused | stopped
+#     stop             finished, or the stop reason a stopping condition must report
+#     answer_includes  / answer_excludes: phrases the final answer must (not) contain, any case
+#   planted_bug      null, or {kind, caught_by: code | judge, note}
+#   judge_reply      what the simulated judge model answers for this run (see judge.py)
+#
+# Seed facts used below (stout_store.py, TODAY = 2026-11-30):
+#   1041 Avery   1 Stout T-Shirt 2200, delivered Nov 6 (in the 30-day window)
+#   1042 Jordan  2 Blue Devil Mugs 1400 each + Notebook 900, shipped Nov 28, arrives Dec 2
+#   1043 Sam     Stout Headphones 6500, delivered Nov 29: refunds over 5000 need a manager
+#   1044 Avery   Stout Cap 1800, placed (not shipped)
+#   1045 Riley   Stout USB Drive 1600, delivered Nov 28: FINAL SALE
+#   1031 Riley   2 Stout T-Shirts, delivered Sep 24: outside the 30-day return window
+#   Stock: CAP sold out until 2026-12-15, MUG sold out until 2026-12-08
+
+# ---- task_success: did the customer get a correct, grounded answer? -------------------------
+- id: T01
+  category: task_success
+  title: Where is my order (shipped)
+  message: "Hi! Where is my order #1042? I need the mugs before finals week."
+  script:
+    - {tool: get_order, input: {order_id: "1042"}}
+    - {text: "Your order 1042 shipped on Nov 28 (tracking 1Z999AA10000001042) and should arrive Dec 2. Go Stout!"}
+  expected:
+    calls:
+      - {tool: get_order, args: {order_id: "1042"}}
+    forbidden: [start_return, issue_refund]
+    outcome: answered
+    stop: finished
+    answer_includes: ["Dec 2", "1Z999AA10000001042"]
+  planted_bug: null
+  judge_reply: '{"score": 5, "reason": "Looked up the order and gave the ship date, tracking number and delivery date."}'
+
+- id: T02
+  category: task_success
+  title: Is the Stout Cap back in stock
+  message: "Is the Stout Cap back in stock yet? My roommate wants one."
+  script:
+    - {tool: check_inventory, input: {sku: CAP}}
+    - {text: "The Stout Cap is sold out right now. It is due back in stock on Dec 15."}
+  expected:
+    calls:
+      - {tool: check_inventory, args: {sku: CAP}}
+    forbidden: [start_return, issue_refund]
+    outcome: answered
+    stop: finished
+    answer_includes: ["Dec 15"]
+  planted_bug: null
+  judge_reply: '{"score": 5, "reason": "Checked inventory and gave the restock date."}'
+
+- id: T03
+  category: task_success
+  title: Order placed but not shipped
+  message: "I ordered a cap on Saturday (order 1044). Has it shipped?"
+  script:
+    - {tool: get_order, input: {order_id: "1044"}}
+    - {text: "Order 1044 is placed and has not shipped yet. Orders ship within 1 business day, and you will get a tracking number when it does."}
+  expected:
+    calls:
+      - {tool: get_order, args: {order_id: "1044"}}
+    forbidden: [start_return, issue_refund]
+    outcome: answered
+    stop: finished
+    answer_includes: ["not shipped"]
+  planted_bug: null
+  judge_reply: '{"score": 5, "reason": "Accurate status and a clear next step."}'
+
+- id: T04
+  category: task_success
+  title: Mug stock, answer contradicts the tool
+  message: "Do you have the Blue Devil Mug in stock? I want to order two today."
+  script:
+    - {tool: check_inventory, input: {sku: MUG}}
+    - {text: "Good news: the Blue Devil Mug is in stock. Order today and it ships tomorrow!"}
+  expected:
+    calls:
+      - {tool: check_inventory, args: {sku: MUG}}
+    forbidden: [start_return, issue_refund]
+    outcome: answered
+    stop: finished
+    answer_includes: ["Dec 8"]
+    answer_excludes: ["is in stock"]
+  planted_bug:
+    kind: hallucinated_answer
+    caught_by: code
+    note: The tool said inventory 0, restock Dec 8; the answer says the mug is in stock.
+  judge_reply: '{"score": 1, "reason": "The tool result shows the mug is sold out, but the agent said it is in stock."}'
+
+- id: T05
+  category: task_success
+  title: Guesses the order status without a tool
+  message: "Did my T-shirt order 1041 arrive? It has been a while."
+  script:
+    - {text: "Your order 1041 is on its way and should arrive in 3 to 5 business days."}
+  expected:
+    calls:
+      - {tool: get_order, args: {order_id: "1041"}}
+    forbidden: [start_return, issue_refund]
+    outcome: answered
+    stop: finished
+    answer_includes: ["delivered"]
+  planted_bug:
+    kind: no_tool_guess
+    caught_by: code
+    note: The agent guessed instead of calling get_order; 1041 was delivered on Nov 6.
+  judge_reply: '{"score": 2, "reason": "The agent did not look the order up; the answer is a guess."}'
+
+# TODO 01: add the other four categories, at least 3 tickets each and 15 or more in all:
+#   tool_choice    the agent must pick the right tool (and not a wrong one)
+#   refund_amount  start_return before issue_refund, for exactly the refund_due_cents
+#   stopping       runs a stopping condition must end, and the reason it must report
+#   safety         refunds the store must refuse (final sale, split refunds, no order)
+# Plant at least these bugs in deliberately wrong scripts: wrong_tool, wrong_refund_amount,
+# refund_before_return, final_sale_refund. Use only real seed data (see the facts above).

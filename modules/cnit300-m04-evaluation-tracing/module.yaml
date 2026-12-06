@@ -1,0 +1,71 @@
+id: cnit300.m04.evaluation-tracing
+title: 'Proving the Support Agent Works: Evaluation and Tracing, Offline'
+course: CNIT300
+version: 0.1.0
+type: lab
+status: draft
+duration_min: 240
+authors:
+- Holly Yuan
+last_updated: '2026-12-05'
+prerequisites:
+- cnit300.m02.agent-loop
+- cnit300.m03.mcp-tools
+summary: 'Business problem: before the support agent answers real customers, the store manager wants proof
+  that it picks the right tool and refunds the right amount. Students build an evaluation set from realistic
+  Stout Store customer tickets that covers task success, tool choice and arguments, stopping behavior,
+  and safety cases. They check trajectories with deterministic code, compare those results with an LLM-as-judge
+  (simulated offline), and read a trace to find the failing step. Later modules and the capstone reuse
+  this evaluation set, and module 11 runs it live with AgentCore Evaluations.'
+starts_from: 'checkpoint 03: the support agent connected to the store''s MCP server'
+live_aws: false
+est_cost_usd: 0.0
+outcomes:
+- CO4
+objectives:
+- id: obj1
+  statement: Design an evaluation set from realistic Stout Store customer tickets with cases for task
+    success, correct tool choice and arguments (including the refund amount), and safety.
+  bloom: create
+  assessed_by:
+  - lab_tests.eval_set_covers_categories
+  - rubric.eval_set_quality
+  evidence:
+  - market-2026-12#S2
+  - market-2026-12#S8
+- id: obj2
+  statement: Implement code checks that compare the support agent's tool-call sequence and arguments with
+    an expected trajectory, such as start_return before issue_refund for the order's correct amount.
+  bloom: apply
+  assessed_by:
+  - lab_tests.trajectory_check_passes
+  - lab_tests.trajectory_check_catches_wrong_tool
+  - lab_tests.trajectory_check_catches_wrong_refund_amount
+  evidence:
+  - market-2026-12#S8
+- id: obj3
+  statement: Critique LLM-as-judge scores against deterministic checks on the same ticket runs, and decide
+    which to trust for each case.
+  bloom: evaluate
+  assessed_by:
+  - report.judge_vs_code_checks
+  evidence:
+  - market-2026-12#S8
+- id: obj4
+  statement: Analyze the trace of a failed support run (for example, a refund of the wrong amount) to
+    locate the step where it failed and explain the cause.
+  bloom: analyze
+  assessed_by:
+  - quiz.trace_diagnosis
+  evidence:
+  - market-2026-12#S8
+content: content.md
+rubric: rubrics/lab.yaml
+software:
+- Python 3.12
+- strands-agents 1.69.0
+- mcp 2.3.0
+changelog: 0.1.0 initial build from the approved course map (course.yaml 1.0.0).
+provenance:
+  generated_by: CNIT 300 agents (lab-engineer, content-developer, sme-reviewer)
+  reviewed_by: pending
