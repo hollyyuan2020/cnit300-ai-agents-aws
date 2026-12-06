@@ -8,9 +8,11 @@ costs nothing. Run the demo from labs/:
 """
 from __future__ import annotations
 
+import copy
 import logging
 
 from strands import Agent, tool
+from strands.tools.executors import SequentialToolExecutor
 
 from stout_store import StoreError, StoutStore
 
@@ -23,8 +25,23 @@ SYSTEM_PROMPT = (
 )
 
 
+def _store_result(data: dict) -> dict:
+    """Store data as an explicit success tool result.
+
+    The @tool decorator passes any returned dict with both "status" and "content" keys through
+    unchanged as a tool result. Store records already have a "status" (the order status), so we
+    wrap them ourselves rather than rely on that guess.
+    """
+    return {"status": "success", "content": [{"json": data}]}
+
+
 def _store_error_result(err: StoreError) -> dict:
-    """A StoreError as a tool result the model can read (status "error"), not a crash."""
+    """A StoreError as an error tool result: a stable `error` code and a curated `message`.
+
+    (A tool that raised would not crash the agent: @tool turns the exception into an error
+    result. But the model would get an exception string instead of a code it can act on, and
+    real APIs can leak internal detail in exception text.)
+    """
     return {"status": "error", "content": [{"json": err.to_dict()}]}
 
 
@@ -39,7 +56,7 @@ def make_store_tools(store: StoutStore) -> list:
             order_id: The 4-digit order id, like 1042 (a leading # is fine).
         """
         try:
-            return store.get_order(order_id)
+            return _store_result(store.get_order(order_id))
         except StoreError as err:
             return _store_error_result(err)
 
@@ -51,7 +68,7 @@ def make_store_tools(store: StoutStore) -> list:
             sku: The product SKU: TSHIRT, MUG, NOTEBOOK, CAP, USB, or HEADPHONES.
         """
         try:
-            return store.check_inventory(sku)
+            return _store_result(store.check_inventory(sku))
         except StoreError as err:
             return _store_error_result(err)
 
@@ -59,13 +76,26 @@ def make_store_tools(store: StoutStore) -> list:
 
 
 def build_support_agent(model, store: StoutStore | None = None,
-                        stop_conditions: list[StopCondition] | None = None) -> Agent:
-    """One support agent. The Agent keeps the conversation (agent.messages) across turns."""
+                        stop_conditions: list[StopCondition] | None = None,
+                        history: list | None = None, **agent_options) -> Agent:
+    """One support agent. The Agent keeps the conversation (agent.messages) across turns.
+
+    history: a saved conversation (a previous agent.messages) to resume a support ticket, for
+        example when the next customer message is handled by a new agent object. It is copied,
+        so the new agent never changes the saved list.
+    agent_options: extra Agent settings (the tests pass retry_strategy).
+    """
     store = store or StoutStore()
     if stop_conditions is None:
         stop_conditions = default_stopping_conditions()
     return Agent(model=model, tools=make_store_tools(store), system_prompt=SYSTEM_PROMPT,
-                 hooks=list(stop_conditions), callback_handler=None)
+                 hooks=list(stop_conditions), callback_handler=None,
+                 messages=copy.deepcopy(history) if history else None,
+                 # Run a turn's tool calls one at a time, in order. The default executor runs
+                 # them concurrently, so "failures in a row" (and the circuit breaker's single
+                 # half-open trial call) would depend on which call happened to finish first.
+                 tool_executor=SequentialToolExecutor(),
+                 **agent_options)
 
 
 def demo() -> None:

@@ -1,7 +1,7 @@
 id: cnit300.m02.agent-loop
 title: The Support Agent Loop and Its Stopping Conditions, Offline
 course: CNIT300
-version: 0.1.0
+version: 0.2.0
 type: lab
 status: draft
 duration_min: 180
@@ -62,8 +62,14 @@ rubric: rubrics/lab.yaml
 software:
 - Python 3.12
 - strands-agents 1.69.0
-- mcp 2.3.0
-changelog: 0.1.0 initial build from the approved course map (course.yaml 1.0.0).
+changelog: >-
+  0.2.0 revised after SME review 1 (sme-review.md): tests run the student's starter
+  (CNIT300_IMPL=starter) and CI proves the pristine starter fails for the intended reason;
+  iteration cap counts model responses, not retries; the circuit breaker is the real pattern
+  (closed, open, half-open, cool-down; availability errors only); built-in limits and
+  cancel_signal shown for comparison; neutral customer-facing stop text; AIP-C01 mapping;
+  references fixed.
+  0.1.0 initial build from the approved course map (course.yaml 1.0.0).
 provenance:
   generated_by: CNIT 300 agents (lab-engineer, content-developer, sme-reviewer)
   reviewed_by: pending

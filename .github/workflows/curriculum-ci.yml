@@ -20,7 +20,8 @@ jobs:
         run: |
           shopt -s nullglob
           for t in modules/*/tests; do
-            echo "::group::$t"; (cd "$(dirname "$t")" && python -m pytest tests/ -q); echo "::endgroup::"
+            # the reference solution must pass; the pristine starter must fail for the intended reason
+            echo "::group::$t"; (cd "$(dirname "$t")" && python -m pytest tests/ -q && CNIT300_CHECK_STARTER=1 python -m pytest tests/ -q); echo "::endgroup::"
           done
       - name: Tooling tests (orchestrator, rubric eval, handout compiler; no API calls)
         run: python -m pytest orchestrator/ compiler/ -q
